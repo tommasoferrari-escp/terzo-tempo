@@ -121,7 +121,7 @@ export default function App() {
     <div className="app game">
       <header className="hud">
         <div className="hud-row">
-          <Badge club={g.post ? null : c} size={44} />
+          <Badge club={g.post ? null : c} id={p.club} size={46} />
           <div className="hud-id">
             <b>{nat.flag} {p.name} <small>#{p.num}</small></b>
             <span>{sub}</span>

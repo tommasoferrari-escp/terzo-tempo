@@ -3,7 +3,7 @@ import { AGENTS, ATTRS, ATTR_LABEL, GK_LABEL, LEAGUES, LIFESTYLES, nation } from
 import { hash, money, netWorth, ovrOf, valueOf } from './game/core';
 import * as E from './game/engine';
 import type { G } from './game/types';
-import { Badge, Meter, season } from './ui';
+import { Badge, LeagueLogo, Meter, season } from './ui';
 
 export function Career({ s }: { s: G }) {
   const p = s.p; const T = E.careerTotals(s); const h = p.hist;
@@ -25,7 +25,7 @@ export function Career({ s }: { s: G }) {
             {[...h].reverse().map((r, i) => (
               <tr key={i}>
                 <td>{r.age}</td>
-                <td>{r.club ? <span className="clubcell"><Badge club={s.clubs[r.club]} size={18} />{s.clubs[r.club].n}{r.loan ? ' (loan)' : ''}</span> : <i>{r.note}</i>}</td>
+                <td>{r.club ? <span className="clubcell"><Badge club={s.clubs[r.club]} id={r.club} size={20} />{s.clubs[r.club].n}{r.loan ? ' (loan)' : ''}</span> : <i>{r.note}</i>}</td>
                 <td>{r.ovr}</td><td>{r.apps}</td><td>{r.goals}</td><td>{r.ast}</td><td>{r.rating ? r.rating.toFixed(1) : '–'}</td><td>{r.pos || '–'}</td>
               </tr>
             ))}
@@ -89,8 +89,8 @@ export function World({ snap, live, s }: { snap: E.Snapshot; live: boolean; s: G
     <div className="screen">
       <div className="kicker">World</div>
       {s && <div className="seg"><button className={mode === 'game' ? 'sel' : ''} onClick={() => setMode('game')}>Your world · {season(s.year)}</button><button className={mode === 'real' ? 'sel' : ''} onClick={() => setMode('real')}>Real table today</button></div>}
-      <div className="pills">{slugs.map((k) => <button key={k} className={slug === k ? 'sel' : ''} onClick={() => setSlug(k)}>{LEAGUES[k].flag} {LEAGUES[k].short}</button>)}</div>
-      <h2 className="h">{L.name}</h2>
+      <div className="pills">{slugs.map((k) => <button key={k} className={slug === k ? 'sel' : ''} onClick={() => setSlug(k)}><LeagueLogo slug={k} size={18} /> {LEAGUES[k].short}</button>)}</div>
+      <h2 className="h withlogo"><LeagueLogo slug={slug} size={40} />{L.name}</h2>
       {mode === 'real' || !s ? (
         <>
           <p className="fine"><i className={'dot ' + (live ? 'on' : '')} /> Real standings, {live ? 'live' : 'saved'} {new Date(snap.fetchedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Every new career starts from this table: clubs in form begin a little stronger.</p>
@@ -101,7 +101,7 @@ export function World({ snap, live, s }: { snap: E.Snapshot; live: boolean; s: G
         <>
           <p className="fine">Club strength in your career right now. Results move it every season; promotion and relegation are real.</p>
           <div className="fold"><table className="table"><thead><tr><th>#</th><th>Club</th><th>Strength</th><th>Wage level</th></tr></thead>
-            <tbody>{gameRows.map((id, i) => <tr key={id} className={id === s.p.club ? 'me' : ''}><td>{i + 1}</td><td><span className="clubcell"><Badge club={s.clubs[id]} size={18} />{s.clubs[id].n}{s.cont.includes(id) ? ' ★' : ''}</span></td><td>{Math.round(s.clubs[id].r)}</td><td>{money(400 * Math.pow(1.17, 45 + s.clubs[id].r * 0.42 - 50) * L.money * (0.6 + s.clubs[id].r / 125))}/wk</td></tr>)}</tbody></table></div>
+            <tbody>{gameRows.map((id, i) => <tr key={id} className={id === s.p.club ? 'me' : ''}><td>{i + 1}</td><td><span className="clubcell"><Badge club={s.clubs[id]} id={id} size={20} />{s.clubs[id].n}{s.cont.includes(id) ? ' ★' : ''}</span></td><td>{Math.round(s.clubs[id].r)}</td><td>{money(400 * Math.pow(1.17, 45 + s.clubs[id].r * 0.42 - 50) * L.money * (0.6 + s.clubs[id].r / 125))}/wk</td></tr>)}</tbody></table></div>
           <p className="fine">★ plays continental football this season. Wage level is what a typical first-team player earns there.</p>
         </>
       )}

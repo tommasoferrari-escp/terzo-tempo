@@ -7,7 +7,7 @@ import { info, managerOf, ownerOf, squadAt, starOf } from './game/people';
 import * as E from './game/engine';
 import { PATH_BY_ID } from './game/post';
 import type { G, Offer } from './game/types';
-import { Badge, Btn, Chips, Icon, leagueLabel, season } from './ui';
+import { Badge, Btn, Chips, Icon, LeagueLogo, season } from './ui';
 
 type Act = (fn: (s: G) => void) => void;
 
@@ -108,10 +108,10 @@ function OfferCard({ s, o, act }: { s: G; o: Offer; act: Act }) {
   return (
     <div className={'offer ' + o.kind}>
       <div className="offer-head">
-        <Badge club={c} size={46} />
+        <Badge club={c} id={o.club} size={50} />
         <div className="offer-id">
           <b>{c.n}</b>
-          <span>{L.flag} {L.name}{o.cont ? ` · ★ ${CONT_CUP[L.conf]}` : ''}</span>
+          <span className="lg"><LeagueLogo slug={c.l} size={16} /> {L.name}{o.cont ? ` · ★ ${CONT_CUP[L.conf]}` : ''}</span>
         </div>
         <span className={'tag ' + o.kind}>{KIND[o.kind]}</span>
       </div>
@@ -166,8 +166,8 @@ export function Plan({ s, act }: { s: G; act: Act }) {
   return (
     <div className="screen">
       <div className="kicker">Pre-season · {season(s.year)}</div>
-      <h2 className="h">{c.n}</h2>
-      <p className="lead">{p.loanFrom ? `On loan from ${s.clubs[p.loanFrom].n}. ` : ''}{leagueLabel(s, p.club!)} · {p.contract.role || 'Squad player'} · {money(p.contract.wage)}/wk</p>
+      <h2 className="h withlogo"><Badge club={c} id={p.club} size={44} />{c.n}</h2>
+      <p className="lead lg">{p.loanFrom ? `On loan from ${s.clubs[p.loanFrom].n}. ` : ''}<LeagueLogo slug={c.l} size={18} /> {LEAGUES[c.l].name} · {p.contract.role || 'Squad player'} · {money(p.contract.wage)}/wk</p>
       <ClubFacts s={s} id={p.club!} squad />
       <label className="lab">Training focus</label>
       <div className="grid3">
@@ -264,8 +264,8 @@ export function Season({ s, act }: { s: G; act: Act }) {
   return (
     <div className="screen">
       <div className="kicker">Season review · {season(r.year)}</div>
-      <h2 className="h big">{ord(r.pos)}<small> · {L.name}</small></h2>
-      <div className="row mid"><Badge club={c} size={34} /><span className="muted">{c.n} · pre-season odds: title {pct(r.odds.title)}{L.tier === 1 && L.pair ? `, relegation ${pct(r.odds.releg)}` : ''}</span></div>
+      <h2 className="h big">{ord(r.pos)}<small> <LeagueLogo slug={r.league} size={22} /> {L.name}</small></h2>
+      <div className="row mid"><Badge club={c} id={r.club} size={36} /><span className="muted">{c.n} · pre-season odds: title {pct(r.odds.title)}{L.tier === 1 && L.pair ? `, relegation ${pct(r.odds.releg)}` : ''}</span></div>
       <Spark track={r.track} n={r.table.length} />
       <div className="tiles">
         <div><b>{r.apps}</b><span>Games</span></div>

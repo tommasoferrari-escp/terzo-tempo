@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { LEAGUES } from './game/data';
 import type { Club, Delta, G } from './game/types';
@@ -7,14 +8,26 @@ export function lum(c: string): number {
   const n = parseInt(c.slice(1, 7), 16);
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
 }
-export function Badge({ club, size = 40 }: { club: Club | null | undefined; size?: number }) {
+const LEAGUE_LOGO: Record<string, [number, boolean]> = { 'eng.1': [23, true], 'eng.2': [24, true], 'esp.1': [15, true], 'esp.2': [107, false], 'ita.1': [12, true], 'ita.2': [99, false], 'ger.1': [10, true], 'ger.2': [97, false],
+  'fra.1': [9, true], 'fra.2': [96, true], 'por.1': [14, true], 'ned.1': [11, true], 'bel.1': [6, true], 'sco.1': [45, true], 'tur.1': [18, true], 'arg.1': [1, true], 'bra.1': [85, true], 'usa.1': [19, true], 'ksa.1': [2488, true], 'mex.1': [22, true] };
+/** Real club crest, with the coloured initials as a fallback. */
+export function Badge({ club, id, size = 40 }: { club: Club | null | undefined; id?: string | null; size?: number }) {
+  const [bad, setBad] = useState('');
   if (!club) return <span className="badge none" style={{ width: size, height: size, fontSize: size * 0.3 }}>FA</span>;
+  const tid = id ? id.split(':')[1] : '';
+  if (tid && bad !== tid) return <img className="crest" src={`https://a.espncdn.com/i/teamlogos/soccer/500/${tid}.png`} width={size} height={size} alt="" loading="lazy" onError={() => setBad(tid)} />;
   const light = lum(club.c) > 0.62;
   return (
     <span className="badge" style={{ width: size, height: size, background: club.c, color: light ? '#17130f' : '#fff', fontSize: size * (club.a.length > 3 ? 0.24 : 0.3) }}>
       {club.a.slice(0, 4)}
     </span>
   );
+}
+/** Real league logo; falls back to the country flag. */
+export function LeagueLogo({ slug, size = 18 }: { slug: string; size?: number }) {
+  const [bad, setBad] = useState(false); const l = LEAGUE_LOGO[slug];
+  if (!l || bad) return <span>{LEAGUES[slug]?.flag}</span>;
+  return <img className="llogo" src={`https://a.espncdn.com/i/leaguelogos/soccer/${l[1] ? '500-dark' : '500'}/${l[0]}.png`} width={size} height={size} alt="" loading="lazy" onError={() => setBad(true)} />;
 }
 export function Meter({ label, v, bad, max = 100 }: { label: string; v: number; bad?: boolean; max?: number }) {
   const pct = Math.max(0, Math.min(100, (v / max) * 100));
