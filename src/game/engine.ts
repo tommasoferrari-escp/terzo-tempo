@@ -744,6 +744,19 @@ export function seasonFacts(s: G) {
     partner: p.partner ? p.partner.name : null, onLoan: !!r.club && !!p.loanFrom,
   };
 }
+/** Plain chronicle used when no AI writer is reachable. */
+export function seasonProse(s: G): string {
+  const r = s.report!; const p = s.p; const c = s.clubs[r.club]; const L = LEAGUES[r.league]; const mates = squadNames(s, r.club).slice(0, 2);
+  const back = GRP[p.pos] === 'GK' || GRP[p.pos] === 'DEF';
+  const out = [`${r.year}/${String((r.year + 1) % 100).padStart(2, '0')}, age ${p.age}: ${p.loanFrom ? 'on loan at' : 'at'} ${c.n} under ${p.coachName}${mates.length ? `, alongside ${mates.join(' and ')}` : ''}.`];
+  out.push(r.apps >= 5 ? `You played ${r.apps} games${back ? ` and kept ${r.cs} clean sheets` : `, scored ${r.goals} and set up ${r.ast}`}, at an average rating of ${r.rating.toFixed(2)}.` : `You barely played: ${r.apps} appearance${r.apps === 1 ? '' : 's'} all season.`);
+  out.push(`${c.n} finished ${ord(r.pos)} in ${L.name}; ${r.pos === 1 ? 'the title was yours' : `${s.clubs[r.table[0].id].n} won it`}.`);
+  if (r.honours.length) out.push(`Honours: ${r.honours.join(', ')}.`);
+  out.push(...r.lines.slice(0, 3));
+  if (r.moved) out.push(r.moved);
+  for (const n of s.notes || []) out.push(n.replace(/ — chose ".*?": /, ': '));
+  return out.join(' ');
+}
 export function lifeFacts(s: G) {
   const p = s.p; const e = s.ending!; const T = careerTotals(s);
   return {

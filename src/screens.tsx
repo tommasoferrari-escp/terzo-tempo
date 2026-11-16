@@ -273,7 +273,7 @@ export function Season({ s, act }: { s: G; act: Act }) {
         <div><b>{back ? r.goals + r.ast : r.ast}</b><span>{back ? 'Goals + assists' : 'Assists'}</span></div>
         <div><b>{r.rating ? r.rating.toFixed(2) : '–'}</b><span>Avg rating</span></div>
       </div>
-      {r.story ? <div className="paper story"><div className="paper-top"><span>The season in words</span><span>{season(r.year)}</span></div><p>{r.story}</p></div> : <p className="fine">Your biographer is writing up the season…</p>}
+      {r.story ? <div className="paper story"><div className="paper-top"><span>The season in words</span><span>{season(r.year)}</span></div><p>{r.story}</p></div> : r.story === undefined ? <p className="fine">Your biographer is writing up the season…</p> : null}
       {r.honours.length > 0 && <div className="honours">{r.honours.map((h, i) => <span key={i}>★ {h}</span>)}</div>}
       <ul className="lines">
         <li>{r.cup}</li>{r.cont && <li>{r.cont}</li>}{r.moved && <li className="hl">{r.moved}</li>}

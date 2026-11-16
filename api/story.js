@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     if (b.kind !== 'season' && b.kind !== 'life') return res.status(400).json({ error: 'bad request' });
     const body = JSON.stringify(b);
     if (body.length > 14000) return res.status(413).json({ error: 'too large' });
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 50000);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 56000);
     const headers = { 'content-type': 'application/json' };
     if (process.env.LLM_API_KEY) headers.authorization = `Bearer ${process.env.LLM_API_KEY}`;
     const r = await fetch(URL_, { method: 'POST', headers, signal: ctrl.signal, body: JSON.stringify({ model: MODEL, temperature: 0.9, max_tokens: 1400, messages: [{ role: 'system', content: RULES }, { role: 'user', content: prompt(b) }] }) });

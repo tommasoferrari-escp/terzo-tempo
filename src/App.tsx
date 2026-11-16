@@ -58,7 +58,7 @@ export default function App() {
   const asked = useRef(new Set<string>());
   useEffect(() => {
     if (!g) return;
-    const season = g.step === 'season' && g.report && !g.report.story; const life = g.step === 'end' && g.ending && !g.ending.bio;
+    const season = g.step === 'season' && g.report && g.report.story === undefined; const life = g.step === 'end' && g.ending && g.ending.bio === undefined;
     if (!season && !life) return;
     const key = `${g.id}:${season ? g.report!.year : 'life'}`;
     if (asked.current.has(key)) return;
@@ -75,7 +75,17 @@ export default function App() {
           store(SAVE, next);
           return next;
         });
-      }).catch(() => { /* the game works without the writer */ });
+      }).catch(() => {
+        // no writer reachable: keep a plain chronicle instead
+        setG((cur) => {
+          if (!cur || cur.id !== g.id) return cur;
+          const next = structuredClone(cur);
+          if (season && next.report && next.report.year === year) { next.report.story = ''; (next.p.chron ||= []).push({ year, age, text: E.seasonProse(next) }); }
+          else if (!season && next.ending) next.ending.bio = '';
+          store(SAVE, next);
+          return next;
+        });
+      });
   }, [g]);
 
   const start = (o: E.NewOpts) => { const s = E.newGame(o, snap, live); store(SAVE, s); setG(s); setSubmitted(''); setTab('play'); setView('game'); window.scrollTo({ top: 0 }); };
