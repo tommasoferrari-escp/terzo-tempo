@@ -1,5 +1,5 @@
 import { GRP } from './data';
-import { has, maxVice, netWorth } from './core';
+import { em, has, maxVice, netWorth } from './core';
 import type { Fx } from './core';
 import type { Ev } from './events';
 import type { G } from './types';
@@ -47,7 +47,7 @@ export const PATHS: Path[] = [
     down: ['You sack a popular manager. The banner at the next match is about you.', 'An expensive striker scores twice in two years. That one is on you.', 'A boardroom coup. You are "moving upstairs", which means out.'],
     peak: 'As president you lift the trophy you never won as a player, and build the new stadium. They name the main stand after you while you are still alive to sit in it.' },
   { id: 'business', name: 'Business', icon: 'chart', desc: 'Turn the money into more money. Or into none.',
-    lock: (s) => (netWorth(s.p) < 400000 ? 'You need capital (€400K+)' : null),
+    lock: (s) => (netWorth(s.p) < 400000 * em(s) ? 'You need capital' : null),
     apt: (s) => 0.22 + s.p.pro / 400 + f(s, 'business_exp', 0.15) + f(s, 'adviser_firm', 0.12) + f(s, 'bar_good', 0.08) - s.p.gambling / 160 - f(s, 'adviser_ponzi', 0.05),
     levels: [{ t: 'Investor', inc: 0 }, { t: 'Entrepreneur', inc: 0 }, { t: 'Business owner', inc: 0 }, { t: 'Mogul', inc: 0 }],
     up: ['A padel-court chain you backed early expands to six countries.', 'Your sports-nutrition brand lands a supermarket deal.', 'A property bet near a new stadium pays off spectacularly.'],
@@ -63,6 +63,7 @@ export const PATHS: Path[] = [
     down: ['A rival digs up an old photograph of you on a nightclub table.', 'You lose your seat to a 29-year-old with a podcast.', 'Your flagship stadium bill dies in committee.'],
     peak: 'Election night. The count comes in from your home town first, and it is not close. You are sworn in wearing your first-ever club tie.' },
   { id: 'creator', name: 'Media company', icon: 'video', desc: 'A podcast, a channel, a brand.',
+    lock: (s) => (s.year < 2008 ? 'The internet is not ready yet' : null),
     apt: (s) => 0.18 + s.p.fame / 200 + f(s, 'streamer', 0.2) - s.p.age / 400,
     levels: [{ t: 'Podcast host', inc: 70000 }, { t: 'Online star', inc: 600000 }, { t: 'Media company owner', inc: 3500000 }],
     up: ['An old teammate tells a story on your podcast that makes headlines for a week.', 'A million subscribers. The plaque arrives slightly cracked.', 'A broadcaster buys a stake in the company.'],
@@ -128,7 +129,7 @@ export const POST_EVENTS: Ev[] = [
       { label: 'Pay for a clinic, not for cash', out: [o(1, 'He is angry, then he goes. A year later he sends a photo: one year sober.', { worth: -0.02, mor: 6, squad: 5, legacy: 6 })] },
       { label: 'You cannot help', out: [o(1, 'You read about him in the paper eighteen months later. A small paragraph.', { mor: -10 })] },
     ] },
-  { id: 'p_club_trouble', tag: 'money', w: 7, when: (s) => netWorth(s.p) > 1500000, title: 'Save our club', text: 'The first club you ever played for is days from liquidation. Fans are rattling buckets outside the ground. They want you to lead a takeover.',
+  { id: 'p_club_trouble', tag: 'money', w: 7, when: (s) => netWorth(s.p) > 1500000 * em(s), title: 'Save our club', text: 'The first club you ever played for is days from liquidation. Fans are rattling buckets outside the ground. They want you to lead a takeover.',
     choices: [
       { label: 'Buy it', out: [o(0.5, 'You clear the debts. The fans sing your name at a fourth-tier match in the rain. It is the best money you ever spent.', { worth: -0.35, fans: 25, mor: 12, legacy: 40, flag: 'owner' }), o(undefined, 'The hole is deeper than anyone admitted. You save it, barely, at ruinous cost.', { worth: -0.6, fans: 20, mor: -4, legacy: 30, flag: 'owner' })] },
       { label: 'Donate, and lend your name', out: [o(1, 'It buys them a season. Somebody else will have to find the next one.', { worth: -0.05, fans: 10, legacy: 8 })] },
@@ -149,7 +150,7 @@ export const POST_EVENTS: Ev[] = [
       { label: 'Just tonight', out: [o(0.35, 'Just tonight, astonishingly, is just tonight.', { mor: 4, alcohol: 5 }), o(undefined, 'Tonight lasts about eight months.', { alcohol: 22, drugs: 15, mor: -8, family: -10, bond: -15 })] },
       { label: 'Sparkling water, home by eleven', out: [o(1, 'You hug everyone and leave before it turns. In the car you are proud of yourself.', { mor: 6, pro: 4, alcohol: -5 })] },
     ] },
-  { id: 'p_fund', tag: 'money', w: 8, when: (s) => !has(s, 'adviser_firm') && netWorth(s.p) > 300000, title: 'An ex-pro with a fund', text: 'A former international you once marked has "an exclusive investment vehicle for people like us". Returns of 18% a year. The brochure is very glossy.',
+  { id: 'p_fund', tag: 'money', w: 8, when: (s) => !has(s, 'adviser_firm') && netWorth(s.p) > 300000 * em(s), title: 'An ex-pro with a fund', text: 'A former international you once marked has "an exclusive investment vehicle for people like us". Returns of 18% a year. The brochure is very glossy.',
     choices: [
       { label: 'Put a big slice in', out: [o(0.2, 'Incredibly, it is real. You double it.', { worth: 0.4 }), o(undefined, 'It was a Ponzi scheme. He is in Dubai. Your money is nowhere.', { worth: -0.4, mor: -12 })] },
       { label: 'Ask to see audited accounts', out: [o(1, 'He stops returning your calls. That tells you everything.', { pro: 3, flag: 'adviser_firm' })] },
@@ -184,12 +185,12 @@ export const POST_EVENTS: Ev[] = [
       { label: 'Ask for her number', out: [o(1, 'You are terrible at dating and she finds that charming.', { partner: 'late', mor: 12, family: 4 })] },
       { label: 'Go home alone', out: [o(1, 'The house is quiet. You put the highlights on.', { mor: -4 })] },
     ] },
-  { id: 'p_reality', tag: 'media', w: 8, when: (s) => s.p.fame >= 35, title: 'Celebrity something', text: 'A producer offers a large fee for you to dance, or eat insects, or both, on prime-time television.',
+  { id: 'p_reality', from: 2000, tag: 'media', w: 8, when: (s) => s.p.fame >= 35, title: 'Celebrity something', text: 'A producer offers a large fee for you to dance, or eat insects, or both, on prime-time television.',
     choices: [
       { label: 'Do it', out: [o(0.6, 'You are unexpectedly lovable in sequins. You finish third.', { cash: 350000, fame: 10, fans: 5, mor: 5 }), o(undefined, 'You are voted off first and cry on camera.', { cash: 200000, fame: 4, mor: -6 })] },
       { label: 'Dignity is not for sale', out: [o(1, 'Your bank manager sighs.', { mor: 2 })] },
     ] },
-  { id: 'p_broke', tag: 'money', w: 30, cd: 2, when: (s) => netWorth(s.p) < 20000, title: 'Final demand', text: 'The cards are declined. The bank wants the house. Somewhere in the attic is a box of medals.',
+  { id: 'p_broke', tag: 'money', w: 30, cd: 2, when: (s) => netWorth(s.p) < 20000 * em(s), title: 'Final demand', text: 'The cards are declined. The bank wants the house. Somewhere in the attic is a box of medals.',
     choices: [
       { label: 'Auction the medals', out: [o(1, 'A collector in another country pays well. You do not watch the auction.', { cash: 250000, mor: -15, legacy: -10, log: 'Sold your medals at auction to pay debts.' })] },
       { label: 'Ask the old club for a testimonial match', out: [o((s) => s.p.fans / 100, 'Forty thousand turn up. The gate receipts clear everything. You are speechless at the microphone.', { cash: 600000, mor: 10, fans: 5 }), o(undefined, 'The club "will look into it". They do not.', { mor: -10 })] },

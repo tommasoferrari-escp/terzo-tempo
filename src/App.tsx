@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import bundled from './data/snapshot.json';
 import { LEAGUES, nation } from './game/data';
 import { money, netWorth, ovrOf, valueOf } from './game/core';
 import * as E from './game/engine';
+import { setPeople } from './game/people';
 import type { G } from './game/types';
 import { Career, Life, Ranks, World } from './panels';
 import type { Entry } from './panels';
 import { Create, End, EventCard, Plan, PostHub, PostPick, ResultCard, Season, Start, Window } from './screens';
 import { Badge, Icon, Meter, season } from './ui';
 
-const SAVE = 'tt.save.v1'; const HALL = 'tt.hall.v1';
+const SAVE = 'tt.save.v2'; const HALL = 'tt.hall.v1';
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
 const store = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
 
@@ -19,12 +20,14 @@ function entryOf(s: G): Entry {
 }
 
 export default function App() {
-  const [g, setG] = useState<G | null>(() => { const s = load<G | null>(SAVE, null); return s && s.v === 1 ? s : null; });
+  const [g, setG] = useState<G | null>(() => { const s = load<G | null>(SAVE, null); return s && s.v === 2 ? s : null; });
   const [view, setView] = useState<'start' | 'create' | 'game'>('start');
   const [tab, setTab] = useState('play');
   const [snap, setSnap] = useState<E.Snapshot>(bundled as unknown as E.Snapshot); const [live, setLive] = useState(false);
   const [hall, setHall] = useState<Entry[]>(() => load<Entry[]>(HALL, []));
   const [submitted, setSubmitted] = useState('');
+  const [, setPeopleOn] = useState(false);
+  useEffect(() => { import('./data/people.json').then((m) => { setPeople(m.default as never); setPeopleOn(true); }).catch(() => { /* fictional names stay */ }); }, []);
 
   useEffect(() => {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
@@ -50,6 +53,30 @@ export default function App() {
   useEffect(() => {
     if (g?.step === 'end' && g.ending && !hall.some((h) => h.id === g.id)) { const next = [entryOf(g), ...hall].slice(0, 50); setHall(next); store(HALL, next); }
   }, [g, hall]);
+
+  // AI biographer: one chapter per season and a long-form life at the end. Facts come from the game; the model only writes.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!g) return;
+    const season = g.step === 'season' && g.report && !g.report.story; const life = g.step === 'end' && g.ending && !g.ending.bio;
+    if (!season && !life) return;
+    const key = `${g.id}:${season ? g.report!.year : 'life'}`;
+    if (asked.current.has(key)) return;
+    asked.current.add(key);
+    const year = season ? g.report!.year : 0; const age = g.p.age;
+    fetch('/api/story', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(season ? E.seasonFacts(g) : E.lifeFacts(g)) })
+      .then((r) => (r.ok ? r.json() : Promise.reject())).then((d: { text?: string }) => {
+        if (!d.text) return;
+        setG((cur) => {
+          if (!cur || cur.id !== g.id) return cur;
+          const next = structuredClone(cur);
+          if (season) { (next.p.chron ||= []).push({ year, age, text: d.text! }); if (next.report && next.report.year === year) next.report.story = d.text; }
+          else if (next.ending) next.ending.bio = d.text;
+          store(SAVE, next);
+          return next;
+        });
+      }).catch(() => { /* the game works without the writer */ });
+  }, [g]);
 
   const start = (o: E.NewOpts) => { const s = E.newGame(o, snap, live); store(SAVE, s); setG(s); setSubmitted(''); setTab('play'); setView('game'); window.scrollTo({ top: 0 }); };
   const submit = async () => {

@@ -12,4 +12,7 @@ npm install
 npm run dev
 ```
 
-All people in the game are fictional. Club and competition names are used only to identify them; the game is not affiliated with or endorsed by any club, league or data provider. Mature themes.
+- **Eras:** pick a birth year from 1960 to 2010. `src/game/history.ts` holds the real world of 1976–2025 (club strength, legends, managers, presidents, Ballon d'Or and trophy winners, money by era, real market years), written from memory and approximate. From 2026 live squads take over (`scripts/people.mjs`).
+- **AI biographer:** `/api/story` writes one chapter per season and a life story at the end. Set `LLM_URL`, `LLM_API_KEY`, `LLM_MODEL` to any OpenAI-compatible endpoint (for example a FreeLLMAPI router); without them it uses a keyless public endpoint.
+
+Real players, managers and presidents appear in footballing roles only. Friends, partners and anyone involved in the vice and crime storylines are fictional. Club and competition names are used only to identify them; the game is not affiliated with or endorsed by any club, league or data provider. Mature themes.

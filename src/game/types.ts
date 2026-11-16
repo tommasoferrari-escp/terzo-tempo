@@ -1,6 +1,6 @@
 import type { Attr, Pos } from './data';
 
-export interface Club { n: string; a: string; c: string; l: string; r: number }
+export interface Club { n: string; a: string; c: string; l: string; r: number; b: number }
 export interface Contract { wage: number; years: number; clause: number; role: string }
 export interface Row { year: number; age: number; club: string; league: string; ovr: number; apps: number; goals: number; ast: number; cs: number; rating: number; pos: number; n: number; loan?: boolean; note?: string }
 export interface Trophy { name: string; year: number; kind: 'league' | 'cup' | 'cont' | 'intl' | 'award' | 'minor' }
@@ -19,7 +19,7 @@ export interface Report {
   year: number; club: string; league: string; table: TableRow[]; track: number[]; pos: number;
   apps: number; goals: number; ast: number; cs: number; rating: number; share: number;
   cup: string; cont: string; lines: string[]; honours: string[]; ovr0: number; ovr1: number; val0: number; val1: number;
-  money: Money; odds: { title: number; top: number; releg: number }; intl?: string; moved?: string;
+  money: Money; odds: { title: number; top: number; releg: number }; intl?: string; moved?: string; story?: string;
 }
 
 export interface Delta { k: string; v: number; good: boolean }
@@ -40,7 +40,7 @@ export interface Player {
   captain: boolean; inj: number; ban: number;
   caps: number; natGoals: number;
   trophies: Trophy[]; hist: Row[]; log: LogItem[];
-  prison: number; scandals: number; lastRating: number; lastShare: number;
+  prison: number; scandals: number; lastRating: number; lastShare: number; em: number; born: number; chron: { year: number; age: number; text: string }[];
 }
 
 export interface Post { path: string; level: number; chapters: number; best: Record<string, number>; income: number; legacy: number }
@@ -52,7 +52,7 @@ export interface G {
   p: Player; clubs: Record<string, Club>; leagues: Record<string, string[]>; cont: string[];
   offers: Offer[]; windowText: string; eventId: string | null; eventsLeft: number; queue: string[];
   result: Result | null; report: Report | null; after: string | null;
-  post: Post | null; dead: string | null; live: boolean; liveAt: string;
+  post: Post | null; dead: string | null; live: boolean; liveAt: string; notes: string[];
   ending?: Ending;
 }
-export interface Ending { title: string; blurb: string; legacy: number; parts: { k: string; v: number }[]; worth: number; obit: string[] }
+export interface Ending { bio?: string; title: string; blurb: string; legacy: number; parts: { k: string; v: number }[]; worth: number; obit: string[] }

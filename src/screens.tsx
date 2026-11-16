@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { AGENTS, ATTRS, ATTR_LABEL, CONT_CUP, GK_LABEL, GRP, LEAGUES, LIFESTYLES, NATIONS, ORIGINS, POSITIONS, nation } from './game/data';
+import { AGENTS, ATTRS, ATTR_LABEL, CONT_CUP, GK_LABEL, GRP, LEAGUES, LIFESTYLES, NATIONS, ORIGINS, nation } from './game/data';
 import type { Attr, Pos } from './game/data';
-import { money, netWorth, ord, ovrOf, pct, valueOf } from './game/core';
+import { fmt as coreFmt, money, netWorth, ord, ovrOf, pct, valueOf } from './game/core';
+import { CRYPTO_FROM, eraBlurb } from './game/history';
+import { info, managerOf, ownerOf, squadAt, starOf } from './game/people';
 import * as E from './game/engine';
 import { PATH_BY_ID } from './game/post';
 import type { G, Offer } from './game/types';
@@ -35,7 +37,7 @@ const PITCH: Pos[][] = [['LW', 'ST', 'RW'], ['LM', 'CAM', 'RM'], ['LB', 'CM', 'R
 export function Create({ onStart, onBack }: { onStart: (o: E.NewOpts) => void; onBack: () => void }) {
   const [nat, setNat] = useState('ITA'); const [q, setQ] = useState(''); const [name, setName] = useState('');
   const [num, setNum] = useState(10); const [foot, setFoot] = useState('Right'); const [pos, setPos] = useState<Pos>('ST');
-  const [origin, setOrigin] = useState('academy'); const [pace, setPace] = useState(2);
+  const [origin, setOrigin] = useState('academy'); const [pace, setPace] = useState(2); const [born, setBorn] = useState(2010);
   const list = useMemo(() => NATIONS.filter((n) => n.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)), [q]);
   const ok = name.trim().length >= 2;
   return (
@@ -46,6 +48,10 @@ export function Create({ onStart, onBack }: { onStart: (o: E.NewOpts) => void; o
         <input className="inp" value={name} maxLength={16} placeholder="FERRARI" onChange={(e) => setName(e.target.value.toUpperCase())} />
         <input className="inp num" type="number" min={1} max={99} value={num} onChange={(e) => setNum(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} aria-label="Shirt number" />
       </div>
+      <label className="lab">Year of birth · {born}</label>
+      <input className="range" type="range" min={1960} max={2010} value={born} onChange={(e) => setBorn(Number(e.target.value))} aria-label="Year of birth" />
+      <div className="pills tight">{[1960, 1968, 1975, 1980, 1987, 1992, 2000, 2010].map((y) => <button key={y} className={born === y ? 'sel' : ''} onClick={() => setBorn(y)}>{y}</button>)}</div>
+      <p className="era"><b>You turn sixteen in {born + 16}.</b> {eraBlurb(born + 16)}</p>
       <label className="lab">Nationality</label>
       <input className="inp" value={q} placeholder="Search country" onChange={(e) => setQ(e.target.value)} />
       <div className="nat-grid">
@@ -76,7 +82,7 @@ export function Create({ onStart, onBack }: { onStart: (o: E.NewOpts) => void; o
       <p className="fine">{pace} life decision{pace > 1 ? 's' : ''} per season, plus the transfer window and your season plan.</p>
       <div className="row gap">
         <Btn kind="ghost" onClick={onBack}>Back</Btn>
-        <Btn disabled={!ok} onClick={() => onStart({ name: name.trim(), nat, pos, foot, num, origin, pace })}>Start at sixteen</Btn>
+        <Btn disabled={!ok} onClick={() => onStart({ name: name.trim(), nat, pos, foot, num, origin, pace, born })}>Start in {born + 16}</Btn>
       </div>
     </div>
   );
@@ -84,6 +90,18 @@ export function Create({ onStart, onBack }: { onStart: (o: E.NewOpts) => void; o
 
 // ───────────── transfer window ─────────────
 const KIND: Record<Offer['kind'], string> = { academy: 'Academy contract', transfer: 'Transfer', free: 'Free agent', loan: 'Loan', renew: 'New contract', stay: 'Stay' };
+export function ClubFacts({ s, id, squad }: { s: G; id: string; squad?: boolean }) {
+  const i = info(id) || { sq: [] }; const now = s.year >= 2024;
+  const m = (id === s.p.club ? s.p.coachName : '') || managerOf(s, id); const star = starOf(s, id); const sq = squad ? squadAt(s, id) : []; const boss = ownerOf(s, id);
+  const bits = [m && `Manager ${m}`, star && `Star ${star}`, boss && `President ${boss}`, now && i.o && i.o !== boss && `Owner ${i.o}`, now && i.g && `${i.g}${i.cap ? ` (${i.cap.toLocaleString('en-GB')})` : ''}`, i.f && Number(i.f) <= s.year && `Founded ${i.f}`, i.nick && `“${i.nick}”`].filter(Boolean);
+  if (!bits.length && !sq.length) return null;
+  return (
+    <div className="facts">
+      {bits.map((b, k) => <span key={k}>{b}</span>)}
+      {sq.length > 0 && <div className="squad">{['G', 'D', 'M', 'F'].map((g) => <p key={g}><b>{{ G: 'GK', D: 'DEF', M: 'MID', F: 'ATT' }[g]}</b>{sq.filter((x) => x.pos === g).map((x) => (x.age ? `${x.n} ${x.age}` : x.n)).join(' · ') || '–'}</p>)}</div>}
+    </div>
+  );
+}
 function OfferCard({ s, o, act }: { s: G; o: Offer; act: Act }) {
   const c = s.clubs[o.club]; const L = LEAGUES[c.l];
   const net = o.wage * 52 * (1 - L.tax);
@@ -112,6 +130,7 @@ function OfferCard({ s, o, act }: { s: G; o: Offer; act: Act }) {
         {L.tier === 1 && !!L.pair && <span>Relegation <b>{pct(o.releg)}</b></span>}
         {L.tax === 0 && <span className="hl">Tax-free</span>}
       </div>
+      <ClubFacts s={s} id={o.club} />
       {o.note && <div className="offer-note">{o.note}</div>}
       <div className="row gap">
         {o.nego !== undefined && !o.final && <Btn kind="ghost" onClick={() => act((g) => E.negotiate(g, o.id))}>Negotiate · {pct(o.nego)}</Btn>}
@@ -149,6 +168,7 @@ export function Plan({ s, act }: { s: G; act: Act }) {
       <div className="kicker">Pre-season · {season(s.year)}</div>
       <h2 className="h">{c.n}</h2>
       <p className="lead">{p.loanFrom ? `On loan from ${s.clubs[p.loanFrom].n}. ` : ''}{leagueLabel(s, p.club!)} · {p.contract.role || 'Squad player'} · {money(p.contract.wage)}/wk</p>
+      <ClubFacts s={s} id={p.club!} squad />
       <label className="lab">Training focus</label>
       <div className="grid3">
         {ATTRS.map((a) => <button key={a} className={'tile ' + (focus === a ? 'sel' : '')} onClick={() => setFocus(a)}><b>{Math.round(p.attrs[a])}</b><span>{lab[a]}</span></button>)}
@@ -167,7 +187,7 @@ export function Plan({ s, act }: { s: G; act: Act }) {
       </div>
       <label className="lab">Money · {money(p.cash)} in the bank</label>
       <div className="inv">
-        {INV.map((x) => (
+        {INV.filter((x) => x.k !== 'crypto' || s.year >= CRYPTO_FROM).map((x) => (
           <div key={x.k} className="inv-row">
             <div><b>{x.n}</b><span>{x.d}</span></div>
             <b className="mono">{money(p.inv[x.k])}</b>
@@ -187,9 +207,7 @@ export function EventCard({ s, act }: { s: G; act: Act }) {
   const ev = E.currentEvent(s);
   if (!ev) return null;
   const text = typeof ev.text === 'function' ? ev.text(s) : ev.text;
-  const fmt = (t: string) => t.replace(/\{club\}/g, s.p.club ? s.clubs[s.p.club].n : 'your old club').replace(/\{mate\}/g, s.p.mate).replace(/\{rival\}/g, s.p.rival).replace(/\{coach\}/g, s.p.coachName)
-    .replace(/\{partner\}/g, s.p.partner ? s.p.partner.name.split(' ')[0] : 'your partner').replace(/\{city\}/g, s.p.club ? LEAGUES[s.clubs[s.p.club].l].city : 'town').replace(/\{name\}/g, s.p.name)
-    .replace(/\{agent\}/g, AGENTS[s.p.agent].name.toLowerCase()).replace(/\{nat\}/g, nation(s.p.nat).name);
+  const fmt = (x: string) => coreFmt(s, x);
   const choices = E.visibleChoices(s, ev);
   return (
     <div className="paper" key={ev.id + s.year}>
@@ -255,6 +273,7 @@ export function Season({ s, act }: { s: G; act: Act }) {
         <div><b>{back ? r.goals + r.ast : r.ast}</b><span>{back ? 'Goals + assists' : 'Assists'}</span></div>
         <div><b>{r.rating ? r.rating.toFixed(2) : '–'}</b><span>Avg rating</span></div>
       </div>
+      {r.story ? <div className="paper story"><div className="paper-top"><span>The season in words</span><span>{season(r.year)}</span></div><p>{r.story}</p></div> : <p className="fine">Your biographer is writing up the season…</p>}
       {r.honours.length > 0 && <div className="honours">{r.honours.map((h, i) => <span key={i}>★ {h}</span>)}</div>}
       <ul className="lines">
         <li>{r.cup}</li>{r.cont && <li>{r.cont}</li>}{r.moved && <li className="hl">{r.moved}</li>}
@@ -373,6 +392,7 @@ export function End({ s, onNew, onSubmit, submitted }: { s: G; onNew: () => void
             <div key={x.k}><span>{x.k}</span><div className="pbar"><i className={x.v < 0 ? 'neg' : ''} style={{ width: (Math.abs(x.v) / max) * 100 + '%' }} /></div><b>{x.v}</b></div>
           ))}
         </div>
+        {e.bio && <><h3>The life</h3>{e.bio.split(/\n+/).map((x, i) => <p key={i}>{x}</p>)}</>}
         <h3>Obituary</h3>
         {e.obit.map((o, i) => <p key={i}>{o}</p>)}
       </div>

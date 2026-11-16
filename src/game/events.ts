@@ -1,5 +1,7 @@
 import { GRP } from './data';
-import { abroad, club, clubLevel, has, maxVice, netWorth, ovrOf, topVice, VICE_NAME } from './core';
+import { abroad, club, clubLevel, em, has, maxVice, money, netWorth, ovrOf, topVice, VICE_NAME } from './core';
+import { LEAGUES } from './data';
+import { oppStar, starOf } from './people';
 import type { Fx } from './core';
 import type { G } from './types';
 
@@ -7,7 +9,7 @@ export interface Outcome { p?: number | ((s: G) => number); text: string; fx?: F
 export interface Choice { label: string; hint?: string; odds?: boolean; if?: (s: G) => boolean; out: Outcome[] }
 export interface Ev {
   id: string; tag: 'club' | 'money' | 'vice' | 'crime' | 'love' | 'media' | 'health' | 'family';
-  w: number; cd?: number; when?: (s: G) => boolean; title: string; text: string | ((s: G) => string); choices: Choice[];
+  w: number; cd?: number; from?: number; to?: number; when?: (s: G) => boolean; title: string; text: string | ((s: G) => string); choices: Choice[];
 }
 const o = (p: number | ((s: G) => number) | undefined, text: string, fx?: Fx): Outcome => ({ p, text, fx });
 const age = (s: G) => s.p.age;
@@ -18,7 +20,7 @@ const skill = (s: G, base: number) => Math.max(0.1, Math.min(0.92, base + (ovrOf
 export const EVENTS: Ev[] = [
   // ───────────── CLUB & DRESSING ROOM ─────────────
   { id: 'initiation', tag: 'club', w: 9, when: (s) => age(s) <= 19, title: 'Initiation night',
-    text: 'First-team tradition: the new kid stands on a chair at the team hotel and sings. {mate} hands you a wooden spoon as a microphone. Thirty grown men are already filming.',
+    text: 'First-team tradition: the new kid stands on a chair at the team hotel and sings. {star} hands you a wooden spoon as a microphone. Thirty grown men are already filming.',
     choices: [
       { label: 'Sing your heart out', out: [o(0.75, 'You murder a ballad, badly, on purpose. The room erupts. Somebody starts a chant with your name in it.', { squad: 10, mor: 5 }), o(undefined, 'Your voice cracks on the first line. They love you for it anyway. The video does numbers online.', { squad: 6, fame: 2 })] },
       { label: 'Refuse. You are here to play', out: [o(0.3, 'The captain nods slowly. "Serious boy." Some respect it.', { squad: -3, pro: 3 }), o(undefined, 'Silence, then boos. You eat alone for a month.', { squad: -10, mor: -4 })] },
@@ -35,7 +37,7 @@ export const EVENTS: Ev[] = [
     text: 'The captain is leaving. {coach} slides the armband across his desk. "The lads voted. It was not close."',
     choices: [
       { label: 'Take it', out: [o(1, 'You lead the team out on Saturday. Your mother cries in the stand.', { captain: true, fame: 4, mor: 8, fans: 5, family: 3, log: 'Named captain of {club}.' })] },
-      { label: 'Suggest {mate} instead', out: [o(1, '{mate} gets it and never forgets who made it happen.', { squad: 10, coach: -2 })] },
+      { label: 'Suggest {star} instead', out: [o(1, '{star} gets it and never forgets who made it happen.', { squad: 10, coach: -2 })] },
     ] },
   { id: 'mate_cover', tag: 'club', w: 7, cd: 6, when: (s) => age(s) >= 18, title: 'Cover for me',
     text: '6:40am. {mate}: "Bro I am still out. Tell the gaffer I have a stomach thing. I owe you forever."',
@@ -52,7 +54,7 @@ export const EVENTS: Ev[] = [
       { label: 'Stay down. It hurts', out: [o(1, 'Ankle ligaments. The physio shakes his head.', { inj: 5, fit: -6, coach: 2 })] },
     ] },
   { id: 'mentor', tag: 'club', w: 8, when: (s) => age(s) <= 22, title: 'The old pro',
-    text: 'A 35-year-old club legend stays behind after training. "You have something. You also have bad habits. Thirty minutes extra, every day. I will not ask twice."',
+    text: '{Vet} stays behind after training. "You have something. You also have bad habits. Thirty minutes extra, every day. I will not ask twice."',
     choices: [
       { label: 'Every day, no excuses', out: [o(1, 'It is brutal and boring. By spring your first touch is a different thing entirely.', { ovr: 1, pot: 2, pro: 8, fit: 3, mor: -2 })] },
       { label: 'When you can', out: [o(1, 'You go twice a week. He shrugs. You still learn things.', { pro: 3, pot: 1 })] },
@@ -61,7 +63,7 @@ export const EVENTS: Ev[] = [
   { id: 'bonus_row', tag: 'club', w: 6, when: (s) => age(s) >= 24 && s.p.squad >= 50, title: 'Bonus dispute',
     text: 'The club wants to cut win bonuses "given the economic climate". The squad wants someone to walk into the boardroom. Eyes turn to you.',
     choices: [
-      { label: 'Lead the delegation', odds: true, out: [o(0.55, 'You hold the line politely. The board folds. The kit man buys you a beer.', { squad: 12, cashW: 3, fans: -2 }), o(undefined, 'The president takes it personally. Bonuses stay cut and your name is on a list.', { squad: 8, coach: -5, flag: 'board_enemy' })] },
+      { label: 'Lead the delegation', odds: true, out: [o(0.55, 'You hold the line politely. The board folds. The kit man buys you a beer.', { squad: 12, cashW: 3, fans: -2 }), o(undefined, '{Owner} takes it personally. Bonuses stay cut and your name is on a list.', { squad: 8, coach: -5, flag: 'board_enemy' })] },
       { label: 'Stay out of it', out: [o(1, 'Someone else goes. It ends in a messy compromise.', { squad: -5 })] },
       { label: 'Quietly side with the board', out: [o(1, 'The sporting director remembers a friend. The dressing room remembers too.', { squad: -12, coach: 4, wageUp: 0.05 })] },
     ] },
@@ -72,7 +74,7 @@ export const EVENTS: Ev[] = [
       { label: 'Refuse', out: [o(1, '"Then you will watch from the bench." He is not bluffing.', { coach: -12, mor: -3 })] },
     ] },
   { id: 'penalty_row', tag: 'club', w: 7, cd: 5, when: (s) => GRP[s.p.pos] !== 'GK' && GRP[s.p.pos] !== 'DEF' && starter(s), title: 'Who takes it?',
-    text: '89th minute, 1–1, penalty. {rival} is the designated taker and already has the ball under his arm. You won it. You want it.',
+    text: '89th minute, 1–1, penalty. {star} is the designated taker and already has the ball under his arm. You won it. You want it.',
     choices: [
       { label: 'Take the ball off him', odds: true, out: [o((s) => 0.62 + (s.p.attrs.sho - 60) * 0.004, 'Top corner. You run to the corner flag and he has to come and hug you.', { fans: 8, fame: 3, mor: 6, squad: -4 }), o(undefined, 'Saved. The cameras find his face, then yours.', { fans: -8, squad: -8, coach: -6, mor: -8 })] },
       { label: 'Let him take it', out: [o(0.76, 'He scores. He points at you. Fine.', { squad: 4 }), o(undefined, 'He misses. Everyone knows you would have scored.', { squad: 2, fans: 2 })] },
@@ -86,9 +88,9 @@ export const EVENTS: Ev[] = [
   { id: 'new_manager', tag: 'club', w: 7, cd: 4, when: (s) => age(s) >= 20, title: 'New man in charge',
     text: (s) => `The board sacks ${s.p.coachName}. His replacement brings his own staff, his own ideas and three players from his old club. In the first meeting he does not use your name.`,
     choices: [
-      { label: 'First in, last out', odds: true, out: [o((s) => 0.4 + s.p.pro / 180, 'By October he is calling you "my soldier" in press conferences.', { coach: 30, pro: 4, flag: 'newcoach' }), o(undefined, 'He has his favourites. You are not one. Yet.', { coach: 5, mor: -4, flag: 'newcoach' })] },
-      { label: 'Ask your agent to find a way out', out: [o(1, 'Word gets back to him within the hour, as it always does.', { coach: -5, flag: ['wantaway', 'newcoach'] })] },
-      { label: 'Sulk', out: [o(1, 'You sulk magnificently. It achieves nothing.', { coach: -10, mor: -6, pro: -4, flag: 'newcoach' })] },
+      { label: 'First in, last out', odds: true, out: [o((s) => 0.4 + s.p.pro / 180, 'By October he is calling you "my soldier" in press conferences.', { newCoach: true, coach: 30, pro: 4, flag: 'newcoach' }), o(undefined, 'He has his favourites. You are not one. Yet.', { newCoach: true, coach: 5, mor: -4, flag: 'newcoach' })] },
+      { label: 'Ask your agent to find a way out', out: [o(1, 'Word gets back to him within the hour, as it always does.', { newCoach: true, coach: -5, flag: ['wantaway', 'newcoach'] })] },
+      { label: 'Sulk', out: [o(1, 'You sulk magnificently. It achieves nothing.', { newCoach: true, coach: -10, mor: -6, pro: -4, flag: 'newcoach' })] },
     ] },
   { id: 'wag_affair', tag: 'love', w: 6, when: (s) => age(s) >= 21 && s.p.fame >= 25, title: 'A message at 1am',
     text: '{rival}\'s wife has been liking your photos for weeks. Tonight she writes: "He is away with the national team. I am bored. Are you?"',
@@ -142,7 +144,7 @@ export const EVENTS: Ev[] = [
   { id: 'racism', tag: 'media', w: 4, when: (s) => age(s) >= 18, title: 'From the stands',
     text: 'Away match. Every time you touch the ball a section of the home crowd makes noises you will not forget. The referee has heard it. He is looking at his shoes.',
     choices: [
-      { label: 'Walk off the pitch', out: [o(0.7, 'Your teammates follow you down the tunnel. The match is abandoned. It leads the news in ten countries.', { fame: 8, squad: 8, fans: 8, mor: 4, log: 'Walked off the pitch after abuse from the stands. The team followed.' }), o(undefined, 'You walk. Only {mate} follows. The federation fines you for leaving the field.', { fame: 6, squad: -4, cashW: -1, mor: -6 })] },
+      { label: 'Walk off the pitch', out: [o(0.7, 'Your teammates follow you down the tunnel. The match is abandoned. It leads the news in ten countries.', { fame: 8, squad: 8, fans: 8, mor: 4, log: 'Walked off the pitch after abuse from the stands. The team followed.' }), o(undefined, 'You walk. Only {star} follows. The federation fines you for leaving the field.', { fame: 6, squad: -4, cashW: -1, mor: -6 })] },
       { label: 'Score, then stand in front of them in silence', odds: true, out: [o((s) => skill(s, 0.4), 'You do exactly that. The photograph ends up in a museum.', { fame: 10, fans: 10, mor: 8 }), o(undefined, 'You try too hard and get sent off for a wild tackle. They cheer.', { ban: 2, mor: -10 })] },
       { label: 'Play on and say nothing', out: [o(1, 'You finish the match. It sits in your stomach for months.', { mor: -8 })] },
     ] },
@@ -167,9 +169,9 @@ export const EVENTS: Ev[] = [
       { label: '"Put a bit on for me"', out: [o(1, 'It wins. It is the easiest money you have ever made, and that is the problem.', { cashW: 3, gambling: 12, heat: 15, flag: 'bettor' })] },
     ] },
   { id: 'golden_boot_day', tag: 'club', w: 6, when: (s) => GRP[s.p.pos] === 'ATT' && s.p.lastRating >= 7.2, title: 'Final day',
-    text: 'Last match of the season. You are one goal behind in the scoring charts. In the 80th minute you are through on goal, and {mate} is completely free to your left for a tap-in.',
+    text: 'Last match of the season. You are one goal behind in the scoring charts. In the 80th minute you are through on goal, and {star} is completely free to your left for a tap-in.',
     choices: [
-      { label: 'Shoot', odds: true, out: [o((s) => 0.4 + (s.p.attrs.sho - 60) * 0.006, 'Near post, in off the keeper\'s glove. You have never been this happy.', { fame: 5, mor: 8, squad: -5, flag: 'selfish' }), o(undefined, 'Wide. {mate} stands there with his arms out for a long time.', { squad: -10, mor: -6, fans: -3 })] },
+      { label: 'Shoot', odds: true, out: [o((s) => 0.4 + (s.p.attrs.sho - 60) * 0.006, 'Near post, in off the keeper\'s glove. You have never been this happy.', { fame: 5, mor: 8, squad: -5, flag: 'selfish' }), o(undefined, 'Wide. {star} stands there with his arms out for a long time.', { squad: -10, mor: -6, fans: -3 })] },
       { label: 'Square it', out: [o(1, 'He scores. He points at you all the way back to halfway.', { squad: 10, coach: 5, mor: 3 })] },
     ] },
   { id: 'burnout', tag: 'health', w: 7, cd: 6, when: (s) => (s.p.mor < 45 || s.p.fame > 60) && age(s) >= 20, title: 'The ceiling at 4am',
@@ -187,6 +189,124 @@ export const EVENTS: Ev[] = [
       { label: 'Rush back with injections for the run-in', out: [o(0.3, 'Madness. Somehow it holds.', { inj: 12, fit: -10, pills: 15, coach: 8, fans: 8 }), o(undefined, 'It goes again in your second match back. This time the surgeon does not smile.', { inj: 50, fit: -28, ovr: -5, pills: 18, mor: -18 })] },
     ] },
 
+  { id: 'owner_dinner', tag: 'money', w: 7, when: (s) => starter(s) && age(s) >= 20 && s.p.lastRating >= 6.9, title: 'Dinner with the boss',
+    text: '{Owner} invites you to dinner, alone. Over dessert comes the real question: "Tell me honestly. What does {club} need, and what do you need?"',
+    choices: [
+      { label: 'Ask for a pay rise', odds: true, out: [o((s) => 0.3 + (s.p.lastRating - 6.8) * 0.5, 'A napkin, a number, a handshake. Your agent gets the paperwork on Monday.', { wageUp: 0.25, mor: 4 }), o(undefined, 'The smile stays; the eyes cool. "We will see how the season goes."', { mor: -3 })] },
+      { label: 'Ask for better players around you', out: [o(0.5, 'Two signings arrive in January. The dressing room knows who asked.', { squad: 6, fans: 4, coach: -3 }), o(undefined, '{coach} hears that you went over his head.', { coach: -10 })] },
+      { label: 'Praise {coach} and ask for nothing', out: [o(1, 'It gets back to {coach} within a day, exactly as you knew it would.', { coach: 10, pro: 2 })] },
+    ] },
+  { id: 'freekick', tag: 'club', w: 7, when: (s) => starter(s) && GRP[s.p.pos] !== 'GK' && age(s) >= 19, title: 'Twenty-two metres out',
+    text: '{star} has taken the free kicks at {club} for years. You have been hitting the top corner all week in training. Free kick, edge of the box, 0–0. He is already placing the ball.',
+    choices: [
+      { label: '"Let me have this one"', odds: true, out: [o((s) => 0.18 + (s.p.attrs.sho - 55) * 0.006, 'He looks at you, steps aside. Over the wall, in off the bar. He is the first to jump on you.', { fans: 8, fame: 3, mor: 8, squad: 4 }), o(undefined, 'Row Z. He says nothing, which is worse.', { squad: -5, mor: -4 })] },
+      { label: 'Stand over it as the decoy', out: [o(0.3, 'You run over the ball, the wall jumps early and {star} rolls it under them. He points at you.', { squad: 6, coach: 3 }), o(undefined, 'It hits the wall. Nobody remembers who stood where.', {})] },
+    ] },
+  { id: 'vouch', tag: 'media', w: 6, when: (s) => s.p.coach >= 62 && s.p.caps === 0 && age(s) >= 19 && s.p.lastRating >= 6.9, title: 'A word in the right ear',
+    text: '{coach} is asked on live television whether you are ready for the {nat} national team.',
+    choices: [
+      { label: 'Let him talk', out: [o(0.6, '"If he is not in the next squad, somebody is not watching football." The clip does the rounds.', { fame: 5, mor: 6, fans: 3 }), o(undefined, '"He has work to do." Honest, fair and slightly crushing.', { mor: -5, pro: 3 })] },
+      { label: 'Ask him beforehand to play it down', out: [o(1, 'He does. You stay out of the headlines and keep working.', { pro: 4, coach: 3 })] },
+    ] },
+
+  // ───────────── THE TIMES YOU LIVE IN ─────────────
+  { id: 'terraces', tag: 'media', w: 10, to: 1990, when: (s) => age(s) >= 18, title: 'The terraces',
+    text: 'Fences, police horses, a brick through the window of the team bus. After the match a boy is carried out of the away end on an advertising board. This is football in these years, and a reporter wants your view.',
+    choices: [
+      { label: 'Say it out loud: this has to stop', out: [o(0.6, 'Your own hard core calls you a traitor. A lot of ordinary supporters write to thank you.', { fans: -6, fame: 4, pro: 3, mor: 2 }), o(undefined, 'A banner the next week: "PLAY, DO NOT PREACH". Your car is scratched.', { fans: -12, fame: 4, mor: -4 })] },
+      { label: '"I only think about the football"', out: [o(1, 'It is the answer everybody gives. It is in no newspaper the next day.', { mor: -2 })] },
+    ] },
+  { id: 'heysel', tag: 'club', w: 60, from: 1985, to: 1985, when: (s) => !!s.p.club && LEAGUES[s.clubs[s.p.club].l].country === 'ENG', title: 'Banned from Europe',
+    text: 'After the Heysel disaster, English clubs are banned from European competition indefinitely. The best players in the country start looking at Italy, Spain and France. Your agent has had calls.',
+    choices: [
+      { label: 'Ask for a move abroad', out: [o(1, 'You tell the chairman. He is not surprised; you are the fourth this month.', { flag: 'wantaway', fans: -8 })] },
+      { label: 'Stay. The league is still the league', out: [o(1, 'No European nights for years. You try not to think about what you are missing.', { fans: 6, mor: -3 })] },
+    ] },
+  { id: 'foreigner_rule', tag: 'club', w: 9, to: 1995, when: (s) => abroad(s) && age(s) >= 19, title: 'Three foreigners',
+    text: 'Only three foreign players may be on the pitch. {club} have just signed a fourth, and one of you will watch from the stand every week.',
+    choices: [
+      { label: 'Win the shirt in training', odds: true, out: [o((s) => 0.3 + s.p.pro / 200, '{coach} picks you. The new man is sold by spring.', { coach: 8, mor: 6, squad: 3 }), o(undefined, 'You are the fourth foreigner. A suit, a seat in the stand and a lot of Sundays.', { mor: -10, ban: 12 })] },
+      { label: 'Ask to leave', out: [o(1, 'The club agrees to listen to offers.', { flag: 'wantaway', coach: -4 })] },
+    ] },
+  { id: 'backpass', tag: 'club', w: 60, from: 1992, to: 1992, when: (s) => s.p.pos === 'GK', title: 'The back-pass law',
+    text: 'New rule this summer: a goalkeeper can no longer pick up a pass from a team-mate. Half the keepers in the league look terrified with the ball at their feet.',
+    choices: [
+      { label: 'Join the outfield players in every passing drill', out: [o(1, 'By Christmas you are starting attacks. Younger coaches start calling you "modern".', { pro: 4, ovr: 1, coach: 4 })] },
+      { label: 'Just hoof it', out: [o(0.5, 'Row Z, every time. It works well enough.', {}), o(undefined, 'A striker closes you down and you kick it against him. It is on every blooper tape for ten years.', { fans: -6, mor: -5, fame: 2 })] },
+    ] },
+  { id: 'sky', tag: 'media', w: 40, from: 1992, to: 1993, when: (s) => !!s.p.club && s.clubs[s.p.club].l === 'eng.1', title: 'A whole new ball game',
+    text: 'The new Premier League has sold itself to satellite television. There are cameras in the tunnel, dancing girls on the pitch, fireworks and football on a Monday night. The money is about to change.',
+    choices: [
+      { label: 'Give them everything: interviews, adverts, the lot', out: [o(1, 'You become one of the faces of the new league.', { fame: 8, sponsorW: 12, pro: -2 })] },
+      { label: 'Keep your head down', out: [o(1, 'Old-school. The gaffer approves.', { coach: 4, pro: 2 })] },
+    ] },
+  { id: 'bosman', tag: 'money', w: 60, from: 1995, to: 1996, when: (s) => age(s) >= 20 && !!s.p.club, title: 'A Belgian called Bosman',
+    text: 'A court in Luxembourg has ruled that a player whose contract has ended can leave for nothing, and that limits on European foreigners are illegal. Every agent on the continent is suddenly smiling. Your contract has a while to run.',
+    choices: [
+      { label: 'Tell the club: new terms now, or you run the contract down', odds: true, out: [o((s) => 0.35 + (s.p.lastRating - 6.6) * 0.5, 'The chairman has read the same newspapers. A big rise, signed within the week.', { wageUp: 0.4, fans: -2 }), o(undefined, '"Then run it down," says the chairman. It gets frosty.', { coach: -5, fans: -5, flag: 'wantaway' })] },
+      { label: 'Sign a long extension for a modest rise', out: [o(1, 'Security for you, a sellable asset for them.', { wageUp: 0.12, fans: 4 })] },
+      { label: 'Do nothing', out: [o(1, 'You carry on. Around you, the whole business quietly rearranges itself in the players\' favour.', {})] },
+    ] },
+  { id: 'calciopoli', tag: 'crime', w: 80, from: 2006, to: 2006, when: (s) => !!s.p.club && LEAGUES[s.clubs[s.p.club].l].country === 'ITA', title: 'Calciopoli',
+    text: (s) => (s.clubs[s.p.club!].n === 'Juventus' ? 'Wiretaps, referee designators, two titles stripped. Juventus are sent down to Serie B with a points penalty. Half the squad is leaving. The ones who stay will never pay for a coffee in Turin again.' : 'Wiretaps and referee designators are on every front page. Juventus are sent down, others are docked points, and investigators are interviewing players across the league, including you.'),
+    choices: [
+      { label: 'Stay and go down with the club', if: (s) => s.clubs[s.p.club!].n === 'Juventus', out: [o(1, 'Rimini away, in front of nine thousand. You are a legend before the season even starts.', { relegate: true, fans: 30, fame: 5, mor: 4, wageUp: -0.2, log: 'Stayed with Juventus in Serie B after Calciopoli.' })] },
+      { label: 'Leave', if: (s) => s.clubs[s.p.club!].n === 'Juventus', out: [o(1, 'Nobody blames you. Not out loud.', { relegate: true, flag: 'wantaway', fans: -15 })] },
+      { label: 'Tell the investigators what you know', if: (s) => s.clubs[s.p.club!].n !== 'Juventus', out: [o(1, 'Not much, as it turns out. Your statement fills half a page.', { pro: 3, heat: -5 })] },
+      { label: 'Say as little as possible', if: (s) => s.clubs[s.p.club!].n !== 'Juventus', out: [o(1, 'A long morning in an office in Rome. Nothing comes of it.', {})] },
+    ] },
+  { id: 'crash2008', tag: 'money', w: 60, from: 2008, to: 2008, when: (s) => s.p.inv.index + s.p.inv.property + s.p.inv.venture > 20000, title: 'Lehman Brothers',
+    text: 'A bank you have never heard of has collapsed in New York and your adviser is not answering his phone. Markets are down a fifth in a month. Every screen is red.',
+    choices: [
+      { label: 'Sell everything now', out: [o(1, 'You are out, at a loss. You will find out later whether that was wise.', { sellAll: true, worth: -0.1, mor: -3 })] },
+      { label: 'Hold your nerve', out: [o(1, 'You stop looking at the statements.', { mor: -4 })] },
+    ] },
+  { id: 'bitcoin', tag: 'money', w: 14, from: 2011, to: 2013, when: (s) => age(s) >= 18 && !has(s, 'btc'), title: 'Magic internet money',
+    text: 'The kit man\'s nephew will not stop talking about a digital currency. "It will be worth thousands one day." A coin costs about the same as a pair of boots.',
+    choices: [
+      { label: 'Buy a few, for a laugh', out: [o(1, 'He sets it up on your laptop. You write the password on a sticky note.', { cashW: -0.3, flag: 'btc' })] },
+      { label: 'Tell him to get back to the laundry', out: [o(1, 'The lads laugh. He shrugs.', { squad: 2 })] },
+    ] },
+  { id: 'btc_pay', tag: 'money', w: 50, from: 2017, when: (s) => has(s, 'btc') && !has(s, 'btc_done'), title: 'That sticky note',
+    text: 'A headline about Bitcoin makes you sit up. You bought some once, for a laugh. Where is that laptop?',
+    choices: [
+      { label: 'Tear the house apart', out: [o(0.6, 'Behind a drawer, stuck to an old boot contract. It is worth an unreasonable amount of money.', { cashW: 150, mor: 10, flag: 'btc_done', log: 'Found the password to an old Bitcoin wallet.' }), o(undefined, 'You gave that laptop to a cousin, who gave it to a skip. You think about it at least once a week for the rest of your life.', { mor: -8, flag: 'btc_done' })] },
+    ] },
+  { id: 'covid_pay', tag: 'money', w: 90, from: 2019, to: 2019, when: (s) => !!s.p.club, title: 'Lockdown',
+    text: 'March 2020. A virus has stopped the world; the season is suspended and the stadiums are locked. {club} asks the squad to defer a third of their wages so the canteen staff and stewards can be paid.',
+    choices: [
+      { label: 'Agree, and talk the dressing room round', out: [o(1, 'The vote is unanimous in the end. The staff send a card signed by all of them.', { cashW: -6, squad: 8, fans: 8, mor: 3 })] },
+      { label: 'Agree', out: [o(1, 'You sign the form on a video call in your kitchen.', { cashW: -6, fans: 3 })] },
+      { label: 'Refuse. A contract is a contract', out: [o(1, 'It leaks, obviously.', { fans: -14, squad: -8, scandal: 1 })] },
+    ] },
+  { id: 'covid_life', tag: 'vice', w: 90, from: 2020, to: 2020, when: (s) => !!s.p.club, title: 'Behind closed doors',
+    text: 'Football is back in empty stadiums: you can hear every shout and every swear word. Outside, there are rules about who can meet whom. A friend is organising something anyway, with a lot of people who are not supposed to be in one house.',
+    choices: [
+      { label: 'Stay in the bubble', out: [o(1, 'Training, tests, video calls, bed. The dullest and fittest year of your life.', { pro: 5, fit: 4, mor: -4 })] },
+      { label: 'Go to the party', out: [o(0.45, 'Nobody finds out. You feel faintly ashamed anyway.', { mor: 4, alcohol: 4 }), o(undefined, 'Somebody posts a story. You are fined, dropped and made to apologise on the club channel.', { cashW: -2, coach: -12, fans: -10, scandal: 1, ban: 3, alcohol: 4 })] },
+      { label: 'Start streaming yourself playing video games', out: [o(1, 'Two hundred thousand bored people watch you lose at your own sport.', { fame: 6, sponsorW: 4, pro: -2 })] },
+    ] },
+  { id: 'china', tag: 'money', w: 30, from: 2016, to: 2018, when: (s) => age(s) >= 27 && s.p.lastRating >= 7 && s.p.fame >= 35, title: 'Shanghai calling',
+    text: 'A Chinese Super League club offers four times your wages. Half the agents in Europe are suddenly learning Mandarin.',
+    choices: [
+      { label: 'Use it to get a rise here', odds: true, out: [o(0.55, 'The club would rather pay than lose you.', { wageUp: 0.35 }), o(undefined, '"Go, then." You do not go. It is awkward.', { coach: -5, fans: -5 })] },
+      { label: 'Turn it down flat', out: [o(1, 'Two years later the league\'s money has gone and so have most of the players who went.', { pro: 3, fans: 3 })] },
+    ] },
+  { id: 'idol', tag: 'club', w: 30, when: (s) => age(s) <= 20 && !!starOf(s, s.p.club), title: 'The rondo',
+    text: 'First session with the first team. You are in a rondo with {star}. You had his poster on your wall. The ball comes to you and he is closing you down.',
+    choices: [
+      { label: 'Put it through his legs', odds: true, out: [o((s) => 0.2 + (s.p.attrs.dri - 50) * 0.01, 'Dead silence, then uproar. He grins and ruffles your hair. "Again, and I break your leg."', { squad: 10, mor: 8, fame: 2 }), o(undefined, 'He reads it, takes the ball and you spend four minutes in the middle.', { squad: 2, mor: -3 })] },
+      { label: 'One touch, keep it simple', out: [o(1, 'Nobody notices you, which is exactly right on day one.', { coach: 3, pro: 2 })] },
+      { label: 'Ask him afterwards what you should work on', out: [o(0.7, 'He gives you twenty minutes he does not owe you. You write it all down that night.', { pot: 1, pro: 4, squad: 3 }), o(undefined, '"Everything," he says, and laughs, not unkindly.', { pro: 2 })] },
+    ] },
+  { id: 'legend_duel', tag: 'club', w: 9, cd: 4, when: (s) => starter(s) && age(s) >= 19 && !!oppStar(s), title: 'The big one',
+    text: (s) => { const x = oppStar(s)!; return `Saturday: ${s.clubs[x.club].n}, and ${x.n}. The papers have written about nothing else all week, and {coach} has given you one job.`; },
+    choices: [
+      { label: 'Study him on video every night', odds: true, out: [o((s) => 0.3 + s.p.pro / 220, 'You know what he will do before he does. Man of the match, and he swaps shirts with you.', { fame: 5, coach: 8, mor: 8, fans: 5 }), o(undefined, 'You know everything about him. He does something new.', { mor: -4, pro: 2 })] },
+      { label: 'Play your own game', odds: true, out: [o((s) => skill(s, 0.35), 'For ninety minutes you are the best player on the pitch, and he says so afterwards on television.', { fame: 7, mor: 10, fans: 6 }), o(undefined, 'He scores twice and helps you up off the floor both times.', { mor: -8, fans: -3 })] },
+      { label: 'Kick him early and let him know you are there', out: [o(0.4, 'He goes quiet. So does the referee, mercifully.', { coach: 4, fans: 4, pro: -2 }), o(undefined, 'Straight red after eleven minutes. He blows you a kiss.', { ban: 3, coach: -8, fans: -4, mor: -6 })] },
+    ] },
+
   // ───────────── MONEY & DEALS ─────────────
   { id: 'boot_deal', tag: 'money', w: 8, when: (s) => s.p.fame >= 25, title: 'Three envelopes',
     text: 'Your {agent} lays out three endorsement offers on the table.',
@@ -195,7 +315,7 @@ export const EVENTS: Ev[] = [
       { label: 'Betting company', hint: 'Triple the money', out: [o(1, 'The money is absurd. Part of the deal is "content", filmed in their casino. You discover you quite like their casino.', { sponsorW: 40, fame: 3, fans: -6, gambling: 10, flag: 'betting_face' })] },
       { label: 'Local start-up, paid in shares', hint: 'Could be worth nothing. Or not', out: [o(0.3, 'Four years later it sells to a conglomerate. You stare at the wire transfer for a full minute.', { cashW: 150, fame: 2, log: 'A small endorsement paid in shares turned into a fortune.' }), o(undefined, 'It folds within eighteen months. You keep the hoodie.', { fans: 3 })] },
     ] },
-  { id: 'friend_bar', tag: 'money', w: 7, when: (s) => s.p.cash > 150000, title: 'A can\'t-miss opportunity',
+  { id: 'friend_bar', tag: 'money', w: 7, when: (s) => s.p.cash > 150000 * em(s), title: 'A can\'t-miss opportunity',
     text: 'Your oldest friend has found premises in your home town: "A cocktail bar with your name over the door. I run it, you just put in the money. We cannot lose."',
     choices: [
       { label: 'Go in big', out: [o(0.3, 'Against all odds he is good at it. Three sites in five years.', { cashW: -25, flag: 'bar_good', family: 4, queue: 'bar_pay' }), o(undefined, 'He is a wonderful friend and a catastrophic businessman. It closes in fourteen months.', { cashW: -25, mor: -4, flag: 'bar_bad' })] },
@@ -208,21 +328,21 @@ export const EVENTS: Ev[] = [
       { label: 'Sell', out: [o(1, 'You split it down the middle, as agreed on a napkin years ago.', { cashW: 110, mor: 6 })] },
       { label: 'Keep it and expand', out: [o(0.5, 'Ten sites. You are now, technically, a restaurateur.', { cashW: 220, flag: 'business_exp' }), o(undefined, 'You over-expand into a downturn. You get out with what you put in.', { cashW: 25, flag: 'business_exp' })] },
     ] },
-  { id: 'crypto_shill', tag: 'money', w: 7, when: (s) => s.p.fame >= 30 && s.year >= 2027, title: '$GOAL coin',
+  { id: 'crypto_shill', from: 2017, tag: 'money', w: 7, when: (s) => s.p.fame >= 30 && s.year >= 2027, title: '$GOAL coin',
     text: 'A very confident man in a very small T-shirt offers you a fortune to post three times about a new token. "Not financial advice. Just vibes."',
     choices: [
       { label: 'Post it', out: [o(1, 'The money lands the same day. The coin goes up 900% in a week. Your fans pile in.', { cashW: 30, fame: 2, queue: 'crypto_crash', flag: 'shill' })] },
       { label: 'Post it, and put your own money in too', out: [o(0.25, 'You sell near the top, by luck, and feel like a genius.', { cashW: 120, gambling: 6, queue: 'crypto_crash', flag: 'shill' }), o(undefined, 'You do not sell near the top.', { cashW: -20, gambling: 6, queue: 'crypto_crash', flag: 'shill' })] },
       { label: 'Decline', out: [o(1, 'He calls you a dinosaur. You are twenty-something.', { pro: 2 })] },
     ] },
-  { id: 'crypto_crash', tag: 'crime', w: 0, title: 'Rug pull',
+  { id: 'crypto_crash', from: 2017, tag: 'crime', w: 0, title: 'Rug pull',
     text: '$GOAL goes to zero overnight. The founders are unreachable. Thousands of your followers lost savings, and a law firm is assembling a class action with your face on the first slide.',
     choices: [
       { label: 'Refund fans out of your own pocket', out: [o(1, 'It costs a fortune and it is the best PR you will ever do.', { cashW: -45, fans: 12, fame: 3, mor: 3 })] },
       { label: 'Lawyer up and deny everything', out: [o(0.5, 'It drags on for two years and fizzles out.', { cashW: -10, fans: -10, heat: 6, scandal: 1 }), o(undefined, 'You settle on the courthouse steps.', { cashW: -60, fans: -12, heat: 8, scandal: 1 })] },
       { label: 'Post "do your own research" and log off', out: [o(1, 'It becomes a meme. Not a nice one.', { fans: -18, fame: 4, scandal: 1, heat: 5 })] },
     ] },
-  { id: 'tax_scheme', tag: 'crime', w: 7, when: (s) => s.p.contract.wage >= 20000 || s.p.sponsor > 300000, title: 'Image rights',
+  { id: 'tax_scheme', tag: 'crime', w: 7, when: (s) => s.p.contract.wage >= 20000 * em(s) || s.p.sponsor > 300000 * em(s), title: 'Image rights',
     text: 'A discreet adviser explains a structure: a company in one country owns your image, licensed via a second, banked in a third. "Perfectly legal. Mostly. You would keep almost twice as much."',
     choices: [
       { label: 'Set it up', out: [o(1, 'The numbers on your statements get noticeably bigger.', { cashW: 40, heat: 12, flag: 'offshore', queue: 'tax_probe' })] },
@@ -235,7 +355,7 @@ export const EVENTS: Ev[] = [
       { label: 'Fight it in court', odds: true, out: [o(0.3, 'Your lawyers find a hole. Acquitted. The adviser, less so.', { cashW: -25, heat: -15, unflag: 'offshore' }), o(undefined, 'Guilty. The judge is not a football fan.', { cashW: -160, prison: 0.5, scandal: 2, fans: -10, heat: -20, unflag: 'offshore' })] },
       { label: 'Blame the adviser, publicly', out: [o(0.5, 'He takes the fall. You pay the back taxes and little more.', { cashW: -70, heat: -10, scandal: 1, unflag: 'offshore' }), o(undefined, 'He kept recordings of you saying "I do not care how, just do it".', { cashW: -140, prison: 0.25, scandal: 2, fans: -8, unflag: 'offshore' })] },
     ] },
-  { id: 'family_money', tag: 'family', w: 8, cd: 6, when: (s) => s.p.contract.wage >= 3000, title: 'Family dinner',
+  { id: 'family_money', tag: 'family', w: 8, cd: 6, when: (s) => s.p.contract.wage >= 3000 * em(s), title: 'Family dinner',
     text: (s) => (has(s, 'origin_street') ? 'Your whole family is at the table. Your uncle has debts, your cousin wants a taxi licence and your father has not had a day off in thirty years. Nobody asks. Everybody looks.' : 'Your parents have never asked for anything. But the roof leaks, the car is twenty years old, and your sister\'s tuition is due.'),
     choices: [
       { label: 'Buy your parents a house', out: [o(1, 'Your father walks through the rooms touching the walls.', { cashW: -40, family: 20, mor: 8, log: 'Bought a house for your parents.' })] },
@@ -243,19 +363,19 @@ export const EVENTS: Ev[] = [
       { label: 'Help with the urgent things only', out: [o(1, 'Sensible. Your uncle thinks you have changed.', { cashW: -4, family: 3 })] },
       { label: 'It is your money', out: [o(1, 'Dinner ends early.', { family: -15, mor: -3 })] },
     ] },
-  { id: 'supercar', tag: 'money', w: 7, when: (s) => s.p.contract.wage >= 8000 && age(s) <= 26, title: 'Six hundred horsepower',
+  { id: 'supercar', tag: 'money', w: 7, when: (s) => s.p.contract.wage >= 8000 * em(s) && age(s) <= 26, title: 'Six hundred horsepower',
     text: 'First proper contract. The dealer hands you the key to something low, orange and unreasonable. "Everyone at the club has one."',
     choices: [
       { label: 'Buy it', out: [o(0.7, 'It sounds like the end of the world. You love it.', { cashW: -18, mor: 6, fame: 2, flag: 'supercar' }), o(undefined, 'You wrap it around a lamp post in week two. You are fine. The photos are everywhere.', { cashW: -18, mor: -4, fame: 4, coach: -6, inj: 2, scandal: 1 })] },
       { label: 'Lease something sensible, invest the rest', out: [o(1, 'The lads call you "grandad". Your portfolio does not mind.', { cashW: 2, squad: -2, pro: 3 })] },
     ] },
-  { id: 'entourage', tag: 'money', w: 6, when: (s) => s.p.contract.wage >= 15000 && s.p.fame >= 30, title: 'The boys',
+  { id: 'entourage', tag: 'money', w: 6, when: (s) => s.p.contract.wage >= 15000 * em(s) && s.p.fame >= 30, title: 'The boys',
     text: 'Four friends from home have "moved over to support you". One is your driver, one your "brand manager", two have no title at all. All are on your card.',
     choices: [
       { label: 'Keep them. Loyalty matters', out: [o(0.5, 'The house is never quiet and you are never lonely.', { cashW: -10, mor: 6, pro: -4, alcohol: 5, flag: 'entourage' }), o(undefined, 'One of them is selling stories. Another is dealing from your guest house.', { cashW: -14, heat: 12, drugs: 6, pro: -5, flag: 'entourage', scandal: 1 })] },
       { label: 'Keep one. Send the rest home with a cheque', out: [o(1, 'A hard afternoon. The right call.', { cashW: -3, family: -3, pro: 3 })] },
     ] },
-  { id: 'adviser', tag: 'money', w: 8, when: (s) => netWorth(s.p) > 600000 && !has(s, 'adviser_firm') && !has(s, 'adviser_cousin'), title: 'Who looks after the money?',
+  { id: 'adviser', tag: 'money', w: 8, when: (s) => netWorth(s.p) > 600000 * em(s) && !has(s, 'adviser_firm') && !has(s, 'adviser_cousin'), title: 'Who looks after the money?',
     text: 'You have more in the bank than your parents earned in their lives, and no idea what to do with it.',
     choices: [
       { label: 'A regulated private bank', hint: 'Fees, but safe', out: [o(1, 'Grey men in grey suits. Steady, dull returns.', { flag: 'adviser_firm' })] },
@@ -274,20 +394,20 @@ export const EVENTS: Ev[] = [
       { label: 'Join the lawsuit', out: [o(0.4, 'You get back thirty cents on the euro, eventually.', { cashW: -50, mor: -8 }), o(undefined, 'There is nothing left to recover.', { cashW: -85, mor: -12 })] },
       { label: 'Write it off and tell your story publicly', out: [o(1, 'Your interview becomes required viewing for academy players.', { cashW: -85, fame: 3, fans: 5, mor: -6, flag: 'adviser_firm' })] },
     ] },
-  { id: 'foundation', tag: 'media', w: 7, when: (s) => s.p.fame >= 35 && netWorth(s.p) > 400000, title: 'Giving back',
+  { id: 'foundation', tag: 'media', w: 7, when: (s) => s.p.fame >= 35 && netWorth(s.p) > 400000 * em(s), title: 'Giving back',
     text: 'The pitch where you learned to play is being sold for a car park. The local council would keep it open, if somebody paid.',
     choices: [
       { label: 'Start a foundation and fund it properly', out: [o(1, 'Floodlights, a clubhouse, free coaching. Your name is on the gate.', { cashW: -30, fans: 12, fame: 4, mor: 8, family: 5, flag: 'foundation', log: 'Founded a charity that saved your childhood pitch.' })] },
       { label: 'One donation and a photo', out: [o(1, 'The pitch survives another year. The photo is nice.', { cashW: -4, fans: 4 })] },
       { label: 'Not your problem', out: [o(1, 'It is a car park now. Good one, apparently.', { mor: -2 })] },
     ] },
-  { id: 'documentary', tag: 'media', w: 6, when: (s) => s.p.fame >= 45, title: 'All access',
+  { id: 'documentary', from: 2004, tag: 'media', w: 6, when: (s) => s.p.fame >= 45, title: 'All access',
     text: 'A streaming giant wants cameras on you for a whole season: home, dressing room, everything.',
     choices: [
       { label: 'Sign', out: [o(0.55, 'It is a hit. You come across as funny and human.', { cashW: 35, fame: 12, fans: 6, squad: -6 }), o(undefined, 'They build the edit around your worst week. "ARROGANT" trends for days.', { cashW: 35, fame: 10, fans: -10, squad: -10, coach: -6 })] },
       { label: 'No cameras', out: [o(1, 'The dressing room is relieved.', { squad: 4 })] },
     ] },
-  { id: 'card_school', tag: 'vice', w: 8, cd: 4, when: (s) => age(s) >= 18 && s.p.contract.wage >= 1500, title: 'Back of the bus',
+  { id: 'card_school', tag: 'vice', w: 8, cd: 4, when: (s) => age(s) >= 18 && s.p.contract.wage >= 1500 * em(s), title: 'Back of the bus',
     text: 'Away trips are long. At the back, the senior players run a card school. The stakes start at a week\'s wages. "{name}! There is a seat."',
     choices: [
       { label: 'Sit down', out: [o(0.4, 'You clean them out. They demand a rematch on every trip.', { cashW: 5, squad: 6, gambling: 9 }), o(undefined, 'You lose more than you meant to, and immediately want to win it back.', { cashW: -5, squad: 5, gambling: 12 })] },
@@ -300,7 +420,7 @@ export const EVENTS: Ev[] = [
       { label: 'Walk away', out: [o(1, 'It comes in, you hear. You try not to think about it.', { pro: 2 })] },
     ] },
   { id: 'fix_offer', tag: 'crime', w: 6, when: (s) => age(s) >= 20, title: 'The man in the car park',
-    text: (s) => `A polite stranger is leaning on your car. "Nothing serious. A yellow card in the first half on Sunday. That is all. ${s.p.gambling >= 40 ? 'And your little debts disappear.' : 'Fifty thousand, cash.'} Nobody loses a match."`,
+    text: (s) => `A polite stranger is leaning on your car. "Nothing serious. A yellow card in the first half on Sunday. That is all. ${s.p.gambling >= 40 ? 'And your little debts disappear.' : money(50000 * em(s)) + ', cash.'} Nobody loses a match."`,
     choices: [
       { label: 'Take the money', out: [o(1, 'A late tackle on 31 minutes. The referee reaches for his pocket. It was easy. That is what frightens you.', { cash: 50000, heat: 25, pro: -6, flag: 'fixer', queue: 'fix_again' })] },
       { label: 'Refuse and report it to the integrity unit', out: [o(0.8, 'You give a statement. Three arrests follow. You check your mirrors for a while.', { pro: 6, heat: -10, fans: 4, flag: 'clean_hands' }), o(undefined, 'You give a statement. A week later your car is burned out on your drive.', { pro: 6, heat: -10, mor: -10, cashW: -4, flag: 'clean_hands' })] },
@@ -335,10 +455,10 @@ export const EVENTS: Ev[] = [
     ] },
 
   // ───────────── VICE & NIGHTLIFE ─────────────
-  { id: 'vip', tag: 'vice', w: 9, cd: 3, when: (s) => age(s) >= 18 && s.p.fame >= 15, title: 'Roped off',
+  { id: 'vip', from: 1976, tag: 'vice', w: 9, cd: 3, when: (s) => age(s) >= 18 && s.p.fame >= 15, title: 'Roped off',
     text: 'After a big win the owner of the best club in {city} sends a car. There is a table, sparklers on the bottles and a lot of people who want to know you.',
     choices: [
-      { label: 'Go all in', out: [o(0.6, 'You wake up at noon with a stranger\'s jacket and 400 new followers.', { mor: 6, fame: 3, alcohol: 9, fit: -3, pro: -4 }), o(undefined, 'Somebody films you on a table at 5am, shirtless, with a magnum. {coach} has seen it by breakfast.', { mor: 4, fame: 6, alcohol: 10, coach: -10, fans: -4, pro: -5, scandal: 1 })] },
+      { label: 'Go all in', out: [o(0.6, 'You wake up at noon wearing a stranger\'s jacket, with no memory of the last three hours.', { mor: 6, fame: 3, alcohol: 9, fit: -3, pro: -4 }), o(undefined, 'Somebody films you on a table at 5am, shirtless, with a magnum. {coach} has seen it by breakfast.', { mor: 4, fame: 6, alcohol: 10, coach: -10, fans: -4, pro: -5, scandal: 1 })] },
       { label: 'One hour, sparkling water, photos', out: [o(1, 'You are charming and you are home by one. The owner says you are welcome any time.', { fame: 2, mor: 2 })] },
       { label: 'Skip it', out: [o(1, 'Ice bath and a film. You are, slowly, turning into a professional.', { pro: 4, fit: 2 })] },
     ] },
@@ -386,28 +506,28 @@ export const EVENTS: Ev[] = [
     choices: [
       { label: 'Wake up', out: [o(0.88, 'The doctor is blunt: next time you do not wake up. The club announces "a private medical matter".', { drugs: -25, pills: -25, fit: -15, mor: -10, family: 5, ban: 10, scandal: 1, queue: 'rehab_choice' }), o(undefined, 'There is no next time.', { die: 'an overdose' })] },
     ] },
-  { id: 'casino', tag: 'vice', w: 8, cd: 3, when: (s) => age(s) >= 19 && s.p.contract.wage >= 4000, title: 'Monte Carlo',
+  { id: 'casino', tag: 'vice', w: 8, cd: 3, when: (s) => age(s) >= 19 && s.p.contract.wage >= 4000 * em(s), title: 'Monte Carlo',
     text: 'International break and you are not called up. A teammate has a suite and a line of credit at the casino. "Just roulette. Roulette is basically maths."',
     choices: [
       { label: 'Play big', out: [o(0.35, 'You hit a number, let it ride, and hit again. They comp the suite.', { cashW: 20, gambling: 14, mor: 6 }), o(undefined, 'By 4am you have signed three markers and stopped counting.', { cashW: -18, gambling: 14, mor: -5 })] },
       { label: 'A small budget, then the bar', out: [o(1, 'You lose your budget in forty minutes and have a lovely evening anyway.', { cashW: -1, gambling: 3, alcohol: 3, mor: 3 })] },
       { label: 'Stay in and train', out: [o(1, 'An empty training ground and a bag of balls.', { pro: 4, fit: 2 })] },
     ] },
-  { id: 'chasing', tag: 'vice', w: 14, cd: 2, when: (s) => s.p.gambling >= 38, title: 'Chasing',
+  { id: 'chasing', from: 2008, tag: 'vice', w: 14, cd: 2, when: (s) => s.p.gambling >= 38, title: 'Chasing',
     text: 'It is on your phone now: tennis in Kazakhstan at 4am, virtual greyhounds, anything. You are down more than you can say out loud.',
     choices: [
       { label: 'One big bet to get even', out: [o(0.3, 'It lands. You are even. You are also certain, now, that it always will.', { cashW: 25, gambling: 12 }), o(undefined, 'It does not land.', { cashW: -30, gambling: 10, mor: -8 })] },
       { label: 'Self-exclude from every site', out: [o(0.6, 'You hand your phone to {mate} and have him do it. The first month is physically painful.', { gambling: -22, mor: -4, pro: 4 }), o(undefined, 'You find an unlicensed site within a week.', { gambling: -5, cashW: -8 })] },
       { label: 'Keep it "under control"', out: [o(1, 'You set limits and raise them every Friday.', { cashW: -12, gambling: 6 })] },
     ] },
-  { id: 'sting', tag: 'media', w: 6, when: (s) => s.p.fame >= 40 && (s.p.life >= 2 || s.p.alcohol > 25), title: 'A call from a tabloid',
+  { id: 'sting', from: 1980, tag: 'media', w: 6, when: (s) => s.p.fame >= 40 && (s.p.life >= 2 || s.p.alcohol > 25), title: 'A call from a tabloid',
     text: '"We have photographs of you at a private party on Saturday. Quite a party. We run it Sunday. Unless you would like to give us an exclusive interview instead, or your people would like to discuss it."',
     choices: [
       { label: 'Pay to make it disappear', out: [o(0.6, 'A "consultancy fee" changes hands. The photos go in a drawer.', { cashW: -10, flag: 'blackmail' }), o(undefined, 'They take the money and a rival paper runs the photos anyway.', { cashW: -10, scandal: 1, fans: -6, bond: -25, fame: 4 })] },
       { label: 'Let them publish', out: [o(1, 'Front page. A bad week, then the world moves on.', { scandal: 1, fans: -6, coach: -6, bond: -25, fame: 5 })] },
       { label: 'Get ahead of it: post the story yourself, with a joke', odds: true, out: [o(0.55, 'It is disarming. The internet decides you are a legend.', { fame: 8, fans: 4, bond: -15 }), o(undefined, 'The joke does not land.', { scandal: 1, fans: -10, bond: -25, fame: 5 })] },
     ] },
-  { id: 'tape', tag: 'crime', w: 5, when: (s) => s.p.fame >= 50 && age(s) >= 21, title: 'Extortion',
+  { id: 'tape', from: 2014, tag: 'crime', w: 5, when: (s) => s.p.fame >= 50 && age(s) >= 21, title: 'Extortion',
     text: 'An anonymous number sends you a video. It is you, a hotel room and someone who is not famous. "500,000 in crypto by Friday or it goes everywhere."',
     choices: [
       { label: 'Pay', out: [o(0.5, 'Silence. For now.', { cash: -500000, mor: -6, flag: 'blackmail' }), o(undefined, 'They come back a month later asking for double.', { cash: -500000, mor: -10, flag: 'blackmail', queue: 'tape' })] },
@@ -504,7 +624,7 @@ export const EVENTS: Ev[] = [
     ] },
 
   // ───────────── MEDIA & FAME ─────────────
-  { id: 'rant', tag: 'media', w: 8, cd: 4, when: (s) => age(s) >= 18, title: 'Thumbs',
+  { id: 'rant', from: 2010, tag: 'media', w: 8, cd: 4, when: (s) => age(s) >= 18, title: 'Thumbs',
     text: 'A heavy defeat. A pundit calls you "a passenger" on national TV. Your phone is in your hand, it is midnight and you have written something magnificent.',
     choices: [
       { label: 'Post it', out: [o(0.35, 'It is funny, it is savage, and he apologises on air.', { fame: 6, fans: 6, mor: 4 }), o(undefined, 'It is deleted in four minutes and screenshotted in one. Fined two weeks.', { fame: 4, fans: -6, coach: -8, cashW: -2 })] },
@@ -518,7 +638,7 @@ export const EVENTS: Ev[] = [
       { label: '"We win together, we lose together"', out: [o(1, 'Nobody has ever been quoted saying less.', { coach: 4 })] },
       { label: 'Make a joke', odds: true, out: [o(0.6, 'Even the journalist laughs. Crisis defused.', { fame: 3, squad: 3, coach: 2 }), o(undefined, 'It reads terribly in print.', { coach: -6, fans: -4 })] },
     ] },
-  { id: 'side_career', tag: 'media', w: 6, when: (s) => s.p.fame >= 45, title: 'Brand extension',
+  { id: 'side_career', from: 1990, tag: 'media', w: 6, when: (s) => s.p.fame >= 45, title: 'Brand extension',
     text: 'Your {agent} has three "non-football opportunities". He looks excited, which is worrying.',
     choices: [
       { label: 'A rap single', out: [o(0.25, 'It is, unbelievably, good. Number one in four countries.', { fame: 12, cashW: 20, squad: 4 }), o(undefined, 'It is not good. Opposition fans sing the chorus at you for years.', { fame: 6, fans: -5, squad: -3 })] },
@@ -545,7 +665,7 @@ export const EVENTS: Ev[] = [
       { label: 'Call him out in an interview', out: [o(0.3, 'Public pressure works. You are recalled, to a cold handshake.', { fame: 4, mor: 3 }), o(undefined, '"The door is closed while I am here," he says. He means it.', { fame: 3, mor: -8, flag: 'nt_exile' })] },
       { label: 'Wait, and play so well he has no choice', out: [o(1, 'It takes months. He calls. You let it ring twice.', { pro: 4, mor: 2 })] },
     ] },
-  { id: 'streaming', tag: 'media', w: 6, when: (s) => age(s) <= 26 && s.p.fame >= 12, title: 'Going live',
+  { id: 'streaming', from: 2013, tag: 'media', w: 6, when: (s) => age(s) <= 26 && s.p.fame >= 12, title: 'Going live',
     text: 'You started streaming video games after training for fun. 80,000 people watched last night. A platform is offering a contract.',
     choices: [
       { label: 'Sign and stream properly', out: [o(0.6, 'A second income and a second fanbase. Bed at 2am most nights.', { sponsorW: 10, fame: 8, fit: -4, pro: -4, flag: 'streamer' }), o(undefined, 'You say something stupid, live, at 1am. Clipped and everywhere within the hour.', { sponsorW: 6, fame: 8, fans: -8, coach: -6, scandal: 1, flag: 'streamer' })] },
@@ -564,7 +684,7 @@ export const EVENTS: Ev[] = [
       { label: 'Go with him', out: [o(1, 'You are not sure what you believe. But the quiet helps and so do the people.', { mor: 10, pro: 6, alcohol: -8, drugs: -6, squad: 3, flag: 'faith' })] },
       { label: 'Not for you', out: [o(1, 'He smiles. "The offer does not expire."', {})] },
     ] },
-  { id: 'kit_man', tag: 'club', w: 5, when: (s) => s.p.contract.wage >= 10000, title: 'Sixty years of service',
+  { id: 'kit_man', tag: 'club', w: 5, when: (s) => s.p.contract.wage >= 10000 * em(s), title: 'Sixty years of service',
     text: 'The kit man has worked at {club} for forty years on a tiny wage. His wife needs an operation abroad that he cannot afford. He has told nobody; you overheard.',
     choices: [
       { label: 'Pay for it anonymously', out: [o(0.5, 'He never finds out. You see him whistling in the corridor a month later.', { cashW: -3, mor: 6, pro: 2, flag: 'good_heart' }), o(undefined, 'He works it out. He cannot speak; he just holds your hand. The whole club knows by Friday.', { cashW: -3, mor: 8, squad: 10, fans: 6, flag: 'good_heart' })] },

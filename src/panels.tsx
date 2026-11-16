@@ -70,8 +70,9 @@ export function Life({ s }: { s: G }) {
           <tr><td>Lifestyle</td><td>{LIFESTYLES[p.life].name}</td></tr></>}
         {p.sponsor > 0 && <tr><td>Sponsor deals</td><td>{money(p.sponsor)}/yr</td></tr>}
       </tbody></table>
-      <label className="lab">Your story</label>
-      <ol className="story">{[...p.log].reverse().map((l, i) => <li key={i} className={l.tag}><b>{l.age}</b><span>{l.text}</span></li>)}</ol>
+      {p.chron && p.chron.length > 0 && <><label className="lab">Your biography</label>{[...p.chron].reverse().map((c, i) => <div key={i} className="chapter"><b>{c.year}/{String((c.year + 1) % 100).padStart(2, '0')} · age {c.age}</b><p>{c.text}</p></div>)}</>}
+      <label className="lab">Timeline</label>
+      <ol className="story">{[...p.log].reverse().map((l, i) => <li key={i} className={l.tag}><b>{l.year}</b><span>{l.text}</span></li>)}</ol>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { AGENTS, ATTRS, GRP, LEAGUES, NAMES, POOL_BY_COUNTRY, WEIGHTS, nation } from './data';
 import type { Attr } from './data';
+import { eraM, leagueMoney } from './history';
+import { managerPool, ownerOf, posRivalOf, starOf, vetOf } from './people';
 import type { Delta, G, Player, TableRow } from './types';
 
 // ---------- random ----------
@@ -22,7 +24,8 @@ export function money(v: number): string {
   const a = Math.abs(v); const sign = v < 0 ? '−' : '';
   if (a >= 1e9) return `${sign}€${(a / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `${sign}€${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M`;
-  if (a >= 1e3) return `${sign}€${Math.round(a / 1e3)}K`;
+  if (a >= 1e4) return `${sign}€${Math.round(a / 1e3)}K`;
+  if (a >= 1e3) return `${sign}€${(a / 1e3).toFixed(1)}K`;
   return `${sign}€${Math.round(a)}`;
 }
 export const pct = (v: number) => (v < 0.005 ? '<1%' : v > 0.995 ? '>99%' : `${Math.round(v * 100)}%`);
@@ -53,14 +56,18 @@ export function valueOf(p: Player): number {
   const potM = p.age <= 23 ? 1 + Math.max(0, p.pot - o) * 0.035 : 1;
   const fameM = 0.9 + p.fame / 400;
   const conM = p.contract.years <= 1 && p.club ? 0.8 : 1;
-  return Math.max(20000, Math.round((base * lerpTable(AGE_VAL, p.age) * posM * potM * fameM * conM) / 1000) * 1000);
+  const v = base * lerpTable(AGE_VAL, p.age) * posM * potM * fameM * conM * (p.em || 1);
+  const step = v > 1e6 ? 100000 : v > 50000 ? 1000 : 100;
+  return Math.max(step, Math.round(v / step) * step);
 }
 export function wageFor(s: G, ovr: number, clubId: string): number {
   const c = s.clubs[clubId]; const L = LEAGUES[c.l];
-  const w = 400 * Math.pow(1.17, ovr - 50) * L.money * (0.6 + (c.r / 100) * 0.8);
-  return Math.max(250, Math.round(w / 50) * 50);
+  const w = 400 * Math.pow(1.17, ovr - 50) * L.money * leagueMoney(c.l, s.year) * (0.6 + (c.r / 100) * 0.8) * eraM(s.year);
+  const step = w > 2000 ? 50 : w > 200 ? 10 : 1;
+  return Math.max(step * 5, Math.round(w / step) * step);
 }
-export const wk = (s: G) => Math.max(600, s.post ? s.post.income / 52 : s.p.contract.wage);
+export const wk = (s: G) => Math.max(600 * (s.p.em || 1), s.post ? s.post.income / 52 : s.p.contract.wage);
+export const em = (s: G) => s.p.em || 1;
 export const netWorth = (p: Player) => p.cash + p.inv.index + p.inv.property + p.inv.venture + p.inv.crypto;
 export const maxVice = (p: Player) => Math.max(p.alcohol, p.gambling, p.drugs, p.pills);
 export const topVice = (p: Player): 'alcohol' | 'gambling' | 'drugs' | 'pills' =>
@@ -78,6 +85,12 @@ export function personName(s: G, sex: 'm' | 'f', country?: string): string {
 // ---------- text ----------
 export function fmt(s: G, t: string): string {
   const p = s.p; const c = club(s); const L = league(s);
+  if (t.includes('{star}') || t.includes('{vet}') || t.includes('{Vet}') || t.includes('{posrival}') || t.includes('wner}')) {
+    const own = ownerOf(s, p.club); const vet = vetOf(s, p.club);
+    t = t.replace(/\{star\}/g, starOf(s, p.club) || p.mate).replace(/\{posrival\}/g, posRivalOf(s, p.club) || p.rival)
+      .replace(/\{vet\}/g, vet || 'the oldest pro at the club').replace(/\{Vet\}/g, vet || 'The oldest pro at the club')
+      .replace(/\{owner\}/g, own || 'the president').replace(/\{Owner\}/g, own || 'The president');
+  }
   return t
     .replace(/\{club\}/g, c ? c.n : 'your old club')
     .replace(/\{mate\}/g, p.mate).replace(/\{rival\}/g, p.rival).replace(/\{coach\}/g, p.coachName)
@@ -94,7 +107,7 @@ export interface Fx {
   cash?: number; cashW?: number; sponsorW?: number; ovr?: number; pot?: number; inj?: number; ban?: number;
   flag?: string | string[]; unflag?: string | string[]; queue?: string; log?: string; scandal?: number; prison?: number;
   partner?: string; marry?: 'prenup' | 'plain'; kid?: number; split?: boolean; agent?: number; captain?: boolean;
-  end?: string; die?: string; legacy?: number; wageUp?: number; worth?: number;
+  end?: string; die?: string; legacy?: number; wageUp?: number; worth?: number; newCoach?: boolean; sellAll?: boolean; relegate?: boolean;
 }
 const METERS: [keyof Fx & keyof Player, string, boolean][] = [
   ['mor', 'Morale', true], ['fit', 'Fitness', true], ['pro', 'Discipline', true], ['fame', 'Fame', true], ['coach', 'Coach', true],
@@ -115,13 +128,14 @@ export function applyFx(s: G, fx: Fx | undefined): Delta[] {
     const d = Math.round((p[k] as number) - before);
     if (d) out.push({ k: label, v: d, good: goodUp ? d > 0 : d < 0 });
   }
-  let cash = fx.cash || 0;
+  let cash = (fx.cash || 0) * (p.em || 1);
   if (fx.cashW) cash += Math.round(fx.cashW * wk(s));
-  if (fx.worth) cash += Math.round(fx.worth * Math.max(50000, netWorth(p)));
+  if (fx.worth) cash += Math.round(fx.worth * Math.max(50000 * (p.em || 1), netWorth(p)));
   if (cash < 0) { takeMoney(p, -cash); out.push({ k: money(cash), v: 0, good: false }); }
   else if (cash) { p.cash += cash; out.push({ k: money(cash), v: 0, good: cash > 0 }); }
+  if (fx.sellAll) { const t = p.inv.index + p.inv.property + p.inv.venture + p.inv.crypto; p.cash += t; p.inv = { index: 0, property: 0, venture: 0, crypto: 0 }; out.push({ k: `Sold: ${money(t)}`, v: 0, good: true }); }
   if (fx.sponsorW) { const v = Math.round(fx.sponsorW * wk(s)); p.sponsor = Math.max(0, p.sponsor + v); out.push({ k: `Sponsors ${v > 0 ? '+' : ''}${money(v)}/yr`, v: 0, good: v > 0 }); }
-  if (fx.wageUp && p.club) { p.contract.wage = Math.round((p.contract.wage * (1 + fx.wageUp)) / 50) * 50; out.push({ k: `Wage ${fx.wageUp > 0 ? '+' : ''}${Math.round(fx.wageUp * 100)}%`, v: 0, good: fx.wageUp > 0 }); }
+  if (fx.wageUp && p.club) { p.contract.wage = Math.max(1, Math.round(p.contract.wage * (1 + fx.wageUp))); out.push({ k: `Wage ${fx.wageUp > 0 ? '+' : ''}${Math.round(fx.wageUp * 100)}%`, v: 0, good: fx.wageUp > 0 }); }
   if (fx.bond && p.partner) { p.partner.bond = clamp(p.partner.bond + fx.bond); out.push({ k: p.partner.name.split(' ')[0], v: fx.bond, good: fx.bond > 0 }); }
   if (fx.ovr) { for (const a of ATTRS) p.attrs[a] = clamp(p.attrs[a] + fx.ovr, 20, 99); out.push({ k: 'Ability', v: fx.ovr, good: fx.ovr > 0 }); }
   if (fx.pot) { p.pot = clamp(p.pot + fx.pot, 50, 99); out.push({ k: 'Potential', v: fx.pot, good: fx.pot > 0 }); }
@@ -149,6 +163,7 @@ export function applyFx(s: G, fx: Fx | undefined): Delta[] {
   if (fx.agent !== undefined) { p.agent = fx.agent; out.push({ k: `Agent: ${AGENTS[fx.agent].name}`, v: 0, good: true }); }
   if (fx.captain !== undefined) { p.captain = fx.captain; out.push({ k: fx.captain ? 'Captain' : 'Armband lost', v: 0, good: fx.captain }); }
   if (fx.legacy && s.post) { s.post.legacy += fx.legacy; out.push({ k: 'Legacy', v: fx.legacy, good: fx.legacy > 0 }); }
+  if (fx.newCoach) { const pool = managerPool(s, p.coachName); p.coachName = pool.length && chance(s, 0.75) ? pick(s, pool) : personName(s, 'm', LEAGUES[club(s)?.l || '']?.country); out.push({ k: `New coach: ${p.coachName}`, v: 0, good: true }); }
   if (fx.log) addLog(s, fmt(s, fx.log), 'life');
   if (fx.end) p.flags['end:' + fx.end] = s.year;
   if (fx.die) s.dead = fx.die;
